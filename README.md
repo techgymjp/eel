@@ -22,7 +22,7 @@ APK 直接: https://github.com/techgymjp/eel/releases/latest/download/eel.apk
 | 全画面 | 流儀を選んで始める・ポーズから再開・もう一度・タイトルへ戻る |
 | リワード | 75点未満だった工程のやり直し（1回の調理で3回まで。回数は結果とシェア文に出る） |
 
-広告ユニット ID は `js/ads.js`、AdMob のアプリ ID は `android/app/src/main/res/values/strings.xml`。リワードの本番 ID はまだ空で、空の種類は本番ビルドに出ない。
+広告ユニット ID は `js/ads.js`、AdMob のアプリ ID は `android/app/src/main/res/values/strings.xml`。本番の ID は3種類とも設定済み（空にした種類は本番ビルドに出ない）。
 
 | | 工程 |
 |---|---|

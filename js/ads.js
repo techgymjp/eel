@@ -3,7 +3,7 @@ const UNITS = {
   // Google 公式のテスト用広告ユニット
   test: { banner: 'ca-app-pub-3940256099942544/9214589741', interstitial: 'ca-app-pub-3940256099942544/1033173712', rewarded: 'ca-app-pub-3940256099942544/5224354917' },
   // 本番。空の種類は本番ビルドで出さない
-  production: { banner: 'ca-app-pub-6411535997477460/9185880284', interstitial: 'ca-app-pub-6411535997477460/7950964861', rewarded: '' },
+  production: { banner: 'ca-app-pub-6411535997477460/9185880284', interstitial: 'ca-app-pub-6411535997477460/7950964861', rewarded: 'ca-app-pub-6411535997477460/6637883198' },
 };
 const RETRY_MS = 20000, WAIT_MS = 8000;
 const cap = window.Capacitor, AdMob = cap?.isNativePlatform?.() ? cap.Plugins?.AdMob : null;
