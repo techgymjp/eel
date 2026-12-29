@@ -182,7 +182,7 @@ export function createGame(stage, ui, low) {
   async function dish(cuts, s) {
     table(-.57); add(M.contact(2.9, 3.2)).position.y = -.565; for (const z of [.75, -.55]) { const q = add(M.contact(1.25, 1.25, .6)); q.position.set(1.8, -.563, z); } add(M.jubako()); add(M.sides()); eel.clear(); eel.skewers.forEach(q => eel.group.remove(q)); eel.skewers = []; add(eel.group); eel.group.position.set(0, .03, 0); eel.group.scale.set(1.2, 1, 1.16);
     const kan = cuts.length === 3, n = cuts.length - 1, ps = [];
-    for (let i = 0; i < n; i++) { const p = eel.piece(cuts[i], cuts[i + 1], -.085, .105); p.visible = false; ps.push([p, kan ? 0 : (i % 2 ? .39 : -.39), kan ? (i ? .53 : -.53) : (i < 2 ? -.52 : .52)]); }
+    for (let i = 0; i < n; i++) { const p = eel.piece(cuts[i], cuts[i + 1], -.07, .1); p.visible = false; ps.push([p, kan ? 0 : (i % 2 ? .39 : -.39), kan ? (i ? .53 : -.53) : (i < 2 ? -.52 : .52)]); }
     const drop = async (p, x, z, x2 = x) => { p.visible = true; p.position.z = z; await tween(.28, k => { p.position.y = mix(.9, .045, k * k); p.position.x = x2; }); S.play('thud', .35); for (let i = 0; i < 4; i++) fx.steam(x, .3, z, .16); };
     if (s) {
       const v = p => ({ half: [1.35, .4, 1.4], tilt: p ? 52 : 46, turn: 0 }); stage.view(v);
@@ -194,7 +194,7 @@ export function createGame(stage, ui, low) {
     beauty();
   }
   function beauty() {
-    stage.view(p => p ? { half: [1.25, .3, 1.25], at: [.12, 0, 0], tilt: 46, turn: 22, top: ui.space?.[0] ?? .09, bottom: ui.space?.[1] ?? .53 } : { half: [1.5, .4, 1.2], at: [ui.space ? .45 : -.75, 0, 0], tilt: 42, turn: 24, top: .06, bottom: .06 });
+    stage.view(p => p ? { half: [1.25, .3, 1.25], at: [.12, 0, 0], tilt: 46, turn: 22, top: ui.space?.[0] ?? .09, bottom: ui.space?.[1] ?? .53 } : ui.space ? { half: [1.05, .1, 1.0], at: [.1, 0, 0], tilt: 45, turn: 24, top: .17, bottom: .02 } : { half: [1.5, .4, 1.2], at: [-.75, 0, 0], tilt: 42, turn: 24, top: .06, bottom: .06 });
     stage.setSway(.16); let acc = 0; each(dt => { acc += dt; if (acc > (low ? .5 : .2)) { acc = 0; fx.steam(0, .2, 0, .07); } });
   }
 

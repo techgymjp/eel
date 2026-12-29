@@ -14,16 +14,16 @@ export const fbm = (x, y, n = 4) => { let v = 0, a = .5; for (; n--; a /= 2, x =
 const sat = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const ss = (a, b, v) => { v = sat((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 
-// 身：背骨の跡から W 字に走る筋節。間隔も深さも不ぞろいで、ところどころ身割れする
+// 身：背骨の跡から W 字に走る細かな筋節。一節ずつふっくら丸く、繊維がほぐれている
 export function fleshHeight(u, v) {
   const a = Math.abs(v), side = v < 0 ? 40 : 0;
-  const warp = (fbm(u * 13 + side, v * 3 + 9, 3) - .47) * 2.1;
-  const p = u * 58 + (a * 4.6 - 3.4 * a * a) + warp, c = Math.floor(p), f = p - c;
-  const deep = .35 + .65 * at(c + 300, v < 0 ? 7 : 19);            // 節ごとの溝の深さ
-  const seg = 1 - deep * (Math.exp(-f * 9) + Math.exp(-(1 - f) * 16)) * (.55 + .9 * noise(u * 34 + side, v * 11));
-  const flake = noise(p * 5.5, v * 9 + c * 3.7), fiber = noise(p * 13, v * 34);
-  const groove = 1 - Math.exp(-((a * 30) ** 2)) * .6;
-  return sat((.12 + .52 * seg + .17 * flake + .1 * fiber + .16 * fbm(u * 40, v * 14, 3)) * groove);
+  const warp = (fbm(u * 15 + side, v * 3.2 + 9, 3) - .47) * 3.2;
+  const p = u * 92 + (a * 6.5 - 4.6 * a * a) + warp, c = Math.floor(p), f = p - c;
+  const amp = .45 + .55 * noise(p * .9 + side, v * 6);                // 節の盛り上がりは場所ごとに違う
+  const seg = Math.pow(Math.sin(Math.PI * Math.pow(f, .8)), .75) * amp;
+  const fiber = noise(p * 6 + v * 3, v * 42) * .6 + noise(p * 15, v * 95) * .4, lump = fbm(u * 30 + side, v * 10, 3);
+  const groove = 1 - Math.exp(-((a * 34) ** 2)) * .5;
+  return sat((.04 + .42 * seg + .2 * fiber + .42 * lump) * groove);
 }
 // 皮：細かなちぢみと、炙られてできる気泡
 export function skinHeight(u, v) {
@@ -44,9 +44,9 @@ export function surface(hf, w, h, bump) {
     H[i] = hf(u, v);
     D[i * 4] = H[i] * 255; D[i * 4 + 1] = sat(fbm(u * 11 + 31, v * 4 + 4, 5) * 1.7 - .32) * 255;
     D[i * 4 + 2] = noise(u * 190, v * 64) * 255; 
-    // A=焦げの出やすさ。縁と盛り上がった節に、ちぎれた形で集まる
-    const e = Math.abs(v), q = fbm(u * 34 + fbm(u * 60, v * 20, 2) * 2.5, v * 11 + 50, 4);
-    D[i * 4 + 3] = sat(q * .95 + H[i] * .22 + ss(.62, 1, e) * .34 - .2) * 255;
+    // A=焦げの出やすさ。炭に近い「節の山」と縁から焦げていく
+    const e = Math.abs(v), q = fbm(u * 24, v * 8 + 50, 4), fine = fbm(u * 120, v * 40, 3);
+    D[i * 4 + 3] = sat((q - .47) * 1.5 + (H[i] - .42) * .75 + (fine - .47) * .55 + ss(.7, 1, e) * .3 + .32) * 255;
   }
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const l = H[y * w + (x ? x - 1 : 0)], r = H[y * w + Math.min(w - 1, x + 1)], d = H[(y ? y - 1 : 0) * w + x], t = H[Math.min(h - 1, y + 1) * w + x];

@@ -5,7 +5,7 @@ import { createPost } from './post.js';
 
 export function createStage(canvas, low) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.16;
   r.shadowMap.enabled = !low; r.shadowMap.type = THREE.PCFSoftShadowMap;
   let pr = Math.min(devicePixelRatio || 1, low ? 1.4 : 2);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 60);

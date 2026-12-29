@@ -6,7 +6,7 @@ export const L = 3; // 鰻の身の長さ
 let low = false, ENV = null; const X = {};
 export const TEX = X;
 export const texJobs = [
-  () => { X.flesh = T.surface(T.fleshHeight, low ? 768 : 1792, low ? 256 : 608, low ? 4.5 : 3.6); },
+  () => { X.flesh = T.surface(T.fleshHeight, low ? 1024 : 2048, low ? 320 : 640, low ? 3.6 : 3.4); },
   () => { X.skin = T.surface(T.skinHeight, low ? 512 : 1024, low ? 192 : 384, 4); },
   () => { X.board = T.wood(low ? 384 : 1024, [172, 120, 70], [226, 184, 128], 5); },
   () => { X.dark = T.wood(low ? 384 : 1024, [26, 13, 8], [84, 46, 26], 9); },
@@ -20,10 +20,16 @@ export const width = u => .5 * (.8 + .2 * sm(0, .12, u)) * (1 - .56 * sm(.5, 1, 
 
 // 断面は円弧。k=1 で筒（活鰻）、k→0 で平ら（開いた身）、k<0 で縁が下がる（焼けて反った身）
 function shape(u, s, k, flesh, plump, end, o) { // end: 切り口までの距離（0〜1）。切り口に向かって丸く落ちる
-  const w = width(u); if (Math.abs(k) < .015) k = .015;
+  // 縁はまっすぐではなく、細かく波打つ
+  const w = width(u) * (1 + (T.fbm(u * 16 + (s < 0 ? 30 : 0), 2, 3) - .45) * .16 * Math.abs(s)); if (Math.abs(k) < .015) k = .015;
   const f = k * s * Math.PI, r = w / (k * Math.PI), a = Math.abs(s);
   let t = 0;
-  if (flesh && end > 0) t = Math.sqrt(1 - (1 - Math.min(1, end)) ** 2) * plump * (.55 + w * .9) * Math.pow(Math.max(0, 1 - a ** 5), .6) + ((T.fleshHeight(u, s) - .5) * .011 + (T.fbm(u * 11, s * 3 + 5, 2) - .37) * .07) * (1 - a ** 6) * Math.min(1, end);
+  if (flesh && end > 0) {
+    // 中央の溝をはさんで左右がふっくら盛り上がり、縁へ薄くなる
+    const lobe = .8 + .3 * Math.exp(-(((a - .42) / .26) ** 2)) - .2 * Math.exp(-((a / .1) ** 2));
+    const e = Math.min(1, end), cut = Math.sqrt(1 - (1 - e) ** 2) * .55 + .45 * Math.min(1, end * 5), lump = T.fbm(u * 15, s * 3.4 + 5, 3) - .45;
+    t = cut * (plump * (.55 + w * .9) * lobe * Math.pow(Math.max(0, 1 - a ** 3.4), .62) + ((T.fleshHeight(u, s) - .4) * .02 + lump * .055) * (1 - a ** 6));
+  }
   o[0] = (u - .5) * L; o[1] = r * (1 - Math.cos(f)) + Math.cos(f) * t; o[2] = r * Math.sin(f) - Math.sin(f) * t;
 }
 function sheet(u0, u1, nu, nv, flesh) {
@@ -59,14 +65,17 @@ col=mix(col,lin(vec3(.95,.76,.44)),smoothstep(36.,64.,loc)*.85);
 col=mix(col,lin(vec3(.76,.43,.15)),smoothstep(62.,94.,loc));
 col=mix(col,lin(vec3(.40,.17,.06)),smoothstep(94.,120.,loc));
 float g=clamp(uTare/3.,0.,1.);
-// タレ：薄いと琥珀色に透け、溝に溜まると濃い赤褐色になる
-float pool=clamp((.62-D.r)*1.7+(D.g-.5)*.5+.28,0.,1.);
-col*=mix(vec3(1.),exp(-vec3(.55,1.30,2.7)*(.5+pool*1.25)),pow(g,.4));
-col=mix(col,mix(vec3(.25,.074,.013),vec3(.050,.012,.003),pool)*mix(1.25,.75,smoothstep(58.,112.,loc)),g*.74);
-float ch=smoothstep(.43,.80,D.a+(D.b-.5)*.18+(D.r-.6)*.22+(uCook-77.)*.0105)*smoothstep(42.,76.,uCook);
-ch=max(ch,smoothstep(112.,134.,loc));
-col=mix(col,mix(col*.32,vec3(.012,.007,.005),ch),ch*.92);
-diffuseColor.rgb=col; gWet=max(g*(.78+.22*pool),uWet)*(1.-ch*.55);
+// タレ：山では黄金がかった飴色、溝に溜まると濃い赤褐色
+float pool=clamp((.46-D.r)*2.1+(D.g-.5)*.7+.32,0.,1.);
+col*=mix(vec3(1.),exp(-vec3(.34,1.22,3.1)*(.62+pool*1.2)),pow(g,.4));
+vec3 glaze=mix(vec3(.43,.118,.012),vec3(.095,.017,.002),pool);
+col=mix(col,glaze*mix(1.2,.72,smoothstep(58.,112.,loc)),g*.78);
+// 焦げ：飴色 → こげ茶 → 黒 と段階を踏み、いきなり黒くならない
+float k=D.a+(uCook-80.)*.011, on=smoothstep(42.,74.,uCook);
+float toast=smoothstep(.36,.74,k)*on, ch=max(smoothstep(.66,.98,k)*on,smoothstep(112.,134.,loc));
+col*=mix(vec3(1.),vec3(.42,.27,.20),toast*(.45+.4*g));
+col=mix(col,vec3(.011,.006,.004),ch*.93);
+diffuseColor.rgb=col; gWet=max(g*(.55+.45*smoothstep(.2,.7,pool+D.b*.3)),uWet*.9)*(1.-ch*.75);
 #ifdef USE_CLEARCOAT
 // 炭火の上でふつふつと沸くタレと脂
 float bub=smoothstep(.80,.95,texture2D(uData,vNormalMapUv*vec2(5.,5.)+vec2(uTime*.05,-uTime*.037)).b)*uBoil*gWet; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.34,.09),bub*.55);
@@ -87,16 +96,16 @@ float ch=max(smoothstep(.50,.82,D.a+(uCook-75.)*.011)*smoothstep(42.,76.,uCook),
 col=mix(col,mix(col*.3,vec3(.012,.008,.006),ch),ch*.9);
 diffuseColor.rgb=col; gWet=max(max(g*.85,uWet),(1.-smoothstep(0.,40.,uCook))*.75)*(1.-ch*.4);`;
 function eelMat(flesh, U) {
-  const o = { normalMap: X[flesh ? 'flesh' : 'skin'].normal, normalScale: new THREE.Vector2(flesh ? .75 : .8, flesh ? .75 : .8), roughness: .5, envMap: ENV, envMapIntensity: .95 };
-  const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 1, clearcoatRoughness: .13, clearcoatNormalMap: o.normalMap, clearcoatNormalScale: new THREE.Vector2(.2, .2) });
+  const o = { normalMap: X[flesh ? 'flesh' : 'skin'].normal, normalScale: new THREE.Vector2(flesh ? 1 : .8, flesh ? 1 : .8), roughness: .5, envMap: ENV, envMapIntensity: .95 };
+  const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, specularIntensity: flesh ? .4 : .8, clearcoat: 1, clearcoatRoughness: .09, clearcoatNormalMap: o.normalMap, clearcoatNormalScale: new THREE.Vector2(.36, .36) });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uData: { value: X[flesh ? 'flesh' : 'skin'].data }, uCook: flesh ? U.uCook0 : U.uCook1 });
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + COMMON)
       .replace('#include <color_fragment>', flesh ? FLESH : SKIN)
       // 脂とタレで濡れるほど鋭く光る
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.46,.6,smoothstep(0.,60.,uCook)),${low ? '.24' : '.42'}+D.b*.12,gWet);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.46,.6,smoothstep(0.,60.,uCook)),${low ? '.2' : '.5'}+D.b*.12,gWet);`)
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', `mapN.xy*=normalScale*${flesh ? 'mix(.55,1.,smoothstep(5.,50.,uCook))' : 'mix(.1,1.,smoothstep(5.,50.,uCook))'};`))
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.22,.03)*uGlow*(.25+.75*D.g);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.22,.03)*uGlow*(.25+.75*D.g)+diffuseColor.rgb*vec3(.34,.16,.05)*gWet;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat=clamp(gWet*.95,0.,1.);\n#endif');
   };
   m.customProgramCacheKey = () => 'eel' + flesh + low;
@@ -110,7 +119,7 @@ export class Eel {
   }
   look(d0, d1, tare = 0, wet = 0) { const U = this.U; U.uCook0.value = d0; U.uCook1.value = d1; U.uTare.value = tare; U.uWet.value = wet; }
   piece(u0, u1, k = 0, plump = .13) {
-    const nu = Math.max(8, Math.round((low ? 80 : 190) * (u1 - u0))), nv = low ? 16 : 28, p = new THREE.Group();
+    const nu = Math.max(8, Math.round((low ? 130 : 420) * (u1 - u0))), nv = low ? 20 : 48, p = new THREE.Group();
     for (const f of [1, 0]) {
       const g = sheet(u0, u1, nu, nv, !!f); bend(g, k, plump); g.translate(-((u0 + u1) / 2 - .5) * L, 0, 0);
       const m = new THREE.Mesh(g, f ? this.fm : this.sm); m.castShadow = m.receiveShadow = !low; p.add(m);
@@ -241,27 +250,27 @@ export function steamer() {
 const rr = (w, h, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; };
 // 漆の重箱と炊きたてのご飯。上面 y=0 が鰻を置く高さ
 export function jubako() {
-  const G = new THREE.Group(), W = 1.98, D = 2.36, lac = c => std({ color: c, roughness: .2, envMapIntensity: .22 });
+  const G = new THREE.Group(), W = 1.98, D = 2.36, lac = c => std({ color: c, roughness: .36, envMapIntensity: .1 });
   const ring = (w, d, hole, h, m, y) => { const s = rr(w, d, .16); s.holes.push(rr(hole[0], hole[1], .12)); const x = mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .018, bevelThickness: .018, bevelSegments: low ? 1 : 3, curveSegments: 6 }), m); x.rotation.x = -Math.PI / 2; x.position.y = y; return x; };
   G.add(ring(W + .2, D + .2, [W + .05, D + .05], .62, lac(0x0b0808), -.55), ring(W + .06, D + .06, [W - .04, D - .04], .6, lac(0xa81408), -.5), ring(W + .215, D + .215, [W + .17, D + .17], .012, std({ color: 0xd8a53a, metalness: 1, roughness: .28 }), .0));
-  const base = box(W - .04, .3, D - .04, std({ color: 0xb5a78e, roughness: .9 }), 0, -.225, 0); G.add(base);
+  const base = box(W - .04, .3, D - .04, std({ color: 0xd6c8a8, roughness: .9 }), 0, -.225, 0); G.add(base);
   // 米粒：細長く、片側がわずかにくぼみ、少し透ける。大半は寝ていて、ときどき立つ
-  const n = low ? 2100 : 6200, gr = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 5 : 8), gp = gr.attributes.position; gr.rotateZ(Math.PI / 2);
+  const n = low ? 2700 : 7000, gr = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 5 : 8), gp = gr.attributes.position; gr.rotateZ(Math.PI / 2);
   for (let i = 0; i < gp.count; i++) { const x = gp.getX(i); gp.setXYZ(i, x, gp.getY(i) * (1 - .22 * x * x) + x * x * .3, gp.getZ(i) * (1 - .16 * x)); } gr.computeVertexNormals();
-  const rm = std({ roughness: .36, envMapIntensity: .8 });
-  rm.onBeforeCompile = h => { h.fragmentShader = h.fragmentShader.replace('#include <emissivemap_fragment>', 'float rimL=pow(1.-saturate(dot(normalize(vNormal),normalize(vViewPosition))),2.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.93,.82)*(.09+.16*rimL);'); };
-  const m = new THREE.InstancedMesh(gr, rm, n), o = new THREE.Object3D(), c = new THREE.Color(), k = low ? 1.22 : 1;
+  const rm = std({ roughness: .27, envMapIntensity: 1 });
+  rm.onBeforeCompile = h => { h.fragmentShader = h.fragmentShader.replace('#include <emissivemap_fragment>', 'float rimL=pow(1.-saturate(dot(normalize(vNormal),normalize(vViewPosition))),2.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.93,.82)*(.08+.17*rimL);'); };
+  const m = new THREE.InstancedMesh(gr, rm, n), o = new THREE.Object3D(), c = new THREE.Color(), k = low ? 1.28 : 1;
   for (let i = 0; i < n; i++) {
     const x = (Math.random() - .5) * (W - .1), z = (Math.random() - .5) * (D - .1), up = Math.random() < .07 ? .9 : .28;
     o.position.set(x, -.05 + T.noise(x * 3 + 9, z * 3 + 9) * .07 - Math.random() * .035, z); o.rotation.set((Math.random() - .5) * 2, Math.random() * 6.3, (Math.random() * 2 - 1) * up);
     const l = .031 + Math.random() * .008; o.scale.set(l * k, .0145 * k, .0155 * k); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
     // 鰻の下からタレがにじむ。粒ごとに染まり方が違う
-    const q = sm(.5, .78, T.fbm(x * 2.1 + 20, z * 2.1 + 7, 3) + (Math.random() - .5) * .22) * .8; m.setColorAt(i, c.setRGB(.95 - q * .28, .93 - q * .5, .87 - q * .68));
+    const q = sm(.44, .76, T.fbm(x * 2.1 + 20, z * 2.1 + 7, 3) + (Math.random() - .5) * .2) * .9; m.setColorAt(i, c.setRGB(1 - q * .32, .965 - q * .62, .89 - q * .82));
   }
   m.receiveShadow = !low; m.frustumCulled = false; G.add(m); return G;
 }
 export function sansho(n = 90) {
-  const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.0042), std({ color: 0x7d8f2c, roughness: .9 }), n), o = new THREE.Object3D();
+  const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.0032), std({ color: 0x7d8f2c, roughness: .9 }), n), o = new THREE.Object3D();
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, r = Math.sqrt(Math.random()) * .3; o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r * 1.2); o.rotation.set(a, r * 9, 0); o.scale.setScalar(.6 + Math.random()); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
   return m;
 }
@@ -279,6 +288,6 @@ export function sides() {
 export function environment(renderer) {
   const s = new THREE.Scene(), p = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 12), new THREE.MeshBasicMaterial({ color: 0x2a1a10, side: THREE.BackSide })));
-  for (const x of [-5, -1.4, 2.2]) p(1.3, 3.2, x, 7, -7, 0xffe9cc, 11); p(2, 6, -8, 4, 1, 0xffc283, 5); p(1.6, 5, 8, 4, -1, 0xffb070, 5); p(7, 3, 0, 9, 4, 0xfff4e4, 1.6);
+  for (const x of [-6, -3.4, -.8, 1.8, 4.4]) p(.62, 3.4, x, 6.6, -7, 0xffdcae, 17); p(2, 6, -8, 4, 1, 0xffc283, 5); p(1.6, 5, 8, 4, -1, 0xffb070, 5); p(7, 3, 0, 9, 4, 0xfff4e4, 1.6);
   const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, .025).texture; g.dispose(); ENV = t;
 }
