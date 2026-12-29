@@ -1,0 +1,8 @@
+{
+  "appId": "jp.techgym.eel",
+  "appName": "うなぎ焼き一生",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#1b0f0a"
+  }
+}

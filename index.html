@@ -28,23 +28,27 @@
 <section id="styles" class="screen" hidden>
   <h2 data-t="choose"></h2>
   <div class="cards"><button data-style="kanto"><b data-t="kanto"></b><span data-t="kantoD"></span></button><button data-style="kansai"><b data-t="kansai"></b><span data-t="kansaiD"></span></button></div>
-  <button class="back" data-t="back"></button>
+  <button class="back" id="back1" data-t="back"></button>
 </section>
 
-<section id="guide" class="screen" hidden><div class="paper"><h2 data-t="how"></h2><div id="guidebody"></div><button class="back main" data-t="back"></button></div></section>
+<section id="guide" class="screen" hidden><div class="paper"><h2 data-t="how"></h2><div id="guidebody"></div><button class="back main" id="back2" data-t="back"></button></div></section>
 
 <div id="hud" hidden>
   <header><b id="sname"></b><span id="steps" aria-hidden="true"></span></header>
   <p id="pop" role="status"></p>
+  <div id="retry" hidden><p data-t="redoQ"></p><div class="bar"><i id="redobar"></i></div><div class="menu"><button id="redo" class="main" data-t="redoAd"></button><button id="skip" data-t="next"></button></div></div>
   <footer><div id="gauges" dir="ltr"></div><p id="help"></p><div id="btns"></div></footer>
 </div>
 
+<section id="pause" class="screen" hidden><h2 data-t="pause"></h2><div class="menu"><button id="resume" class="main" data-t="resume"></button><button id="quit" data-t="home"></button></div></section>
+
 <section id="result" class="screen" hidden><div class="paper">
-  <p id="rstyle"></p><p id="rscore"></p><h2 id="rrank"></h2><ul id="rlist"></ul>
+  <p id="rstyle"></p><p id="rscore"></p><h2 id="rrank"></h2><p id="rredo"></p><ul id="rlist"></ul>
   <div class="menu"><button id="share" class="main" data-t="share"></button><button id="again" data-t="again"></button><button id="home2" data-t="home"></button></div>
 </div></section>
 
-<nav id="corner" hidden><button id="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="home" hidden><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button></nav>
+<nav id="corner" hidden><button id="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="pausebtn" hidden><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></nav>
+<script src="js/ads-config.js"></script><script src="js/build-info.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

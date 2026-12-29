@@ -52,5 +52,14 @@
 "keys": "Tastiera",
 "k_tap": "Tocca / segui",
 "sound": "Audio",
-"error": "Impossibile avviare la grafica 3D."
+"error": "Impossibile avviare la grafica 3D.",
+"pause": "In pausa",
+"resume": "Riprendi",
+"redoQ": "Puoi rifare questo passaggio",
+"redoAd": "Guarda un annuncio e rifai",
+"next": "Avanti",
+"redo": "Ripetizioni: {n}",
+"p_noad": "Impossibile caricare l’annuncio",
+"privacy": "Informativa sulla privacy",
+"adset": "Impostazioni annunci"
 }

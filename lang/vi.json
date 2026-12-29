@@ -52,5 +52,14 @@
 "keys": "Bàn phím",
 "k_tap": "Chạm / vuốt",
 "sound": "Âm thanh",
-"error": "Không thể khởi động đồ họa 3D."
+"error": "Không thể khởi động đồ họa 3D.",
+"pause": "Tạm dừng",
+"resume": "Tiếp tục",
+"redoQ": "Bạn có thể làm lại bước này",
+"redoAd": "Xem quảng cáo để làm lại",
+"next": "Tiếp theo",
+"redo": "Làm lại: {n}",
+"p_noad": "Không tải được quảng cáo",
+"privacy": "Chính sách quyền riêng tư",
+"adset": "Cài đặt quảng cáo"
 }

@@ -52,5 +52,14 @@
 "keys": "Teclado",
 "k_tap": "Tocar / seguir",
 "sound": "Sonido",
-"error": "No se pudieron iniciar los gráficos 3D."
+"error": "No se pudieron iniciar los gráficos 3D.",
+"pause": "En pausa",
+"resume": "Continuar",
+"redoQ": "Puedes repetir este paso",
+"redoAd": "Ver un anuncio y repetir",
+"next": "Siguiente",
+"redo": "Repeticiones: {n}",
+"p_noad": "No se pudo cargar el anuncio",
+"privacy": "Política de privacidad",
+"adset": "Ajustes de anuncios"
 }

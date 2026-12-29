@@ -52,5 +52,14 @@
 "keys": "Klavye",
 "k_tap": "Dokun / izle",
 "sound": "Ses",
-"error": "3D grafikler başlatılamadı."
+"error": "3D grafikler başlatılamadı.",
+"pause": "Duraklatıldı",
+"resume": "Devam et",
+"redoQ": "Bu adımı tekrarlayabilirsin",
+"redoAd": "Reklam izle ve tekrarla",
+"next": "İleri",
+"redo": "Tekrar: {n}",
+"p_noad": "Reklam yüklenemedi",
+"privacy": "Gizlilik politikası",
+"adset": "Reklam ayarları"
 }

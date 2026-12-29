@@ -52,5 +52,14 @@
 "keys": "Kibodi",
 "k_tap": "Gusa / fuata",
 "sound": "Sauti",
-"error": "Imeshindwa kuanzisha picha za 3D."
+"error": "Imeshindwa kuanzisha picha za 3D.",
+"pause": "Imesitishwa",
+"resume": "Endelea",
+"redoQ": "Unaweza kurudia hatua hii",
+"redoAd": "Tazama tangazo ili urudie",
+"next": "Mbele",
+"redo": "Marudio: {n}",
+"p_noad": "Tangazo halikupakia",
+"privacy": "Sera ya faragha",
+"adset": "Mipangilio ya matangazo"
 }

@@ -52,5 +52,14 @@
 "keys": "Papan ketik",
 "k_tap": "Ketuk / ikuti",
 "sound": "Suara",
-"error": "Grafik 3D tidak dapat dimulai."
+"error": "Grafik 3D tidak dapat dimulai.",
+"pause": "Dijeda",
+"resume": "Lanjutkan",
+"redoQ": "Kamu bisa mengulang langkah ini",
+"redoAd": "Tonton iklan untuk mengulang",
+"next": "Lanjut",
+"redo": "Diulang: {n}",
+"p_noad": "Iklan gagal dimuat",
+"privacy": "Kebijakan privasi",
+"adset": "Setelan iklan"
 }

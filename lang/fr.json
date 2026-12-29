@@ -52,5 +52,14 @@
 "keys": "Clavier",
 "k_tap": "Toucher / suivre",
 "sound": "Son",
-"error": "Impossible de lancer l’affichage 3D."
+"error": "Impossible de lancer l’affichage 3D.",
+"pause": "Pause",
+"resume": "Reprendre",
+"redoQ": "Vous pouvez refaire cette étape",
+"redoAd": "Voir une pub et refaire",
+"next": "Suivant",
+"redo": "Reprises : {n}",
+"p_noad": "La publicité n’a pas pu se charger",
+"privacy": "Politique de confidentialité",
+"adset": "Paramètres des publicités"
 }

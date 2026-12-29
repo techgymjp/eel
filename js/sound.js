@@ -38,7 +38,7 @@ export const build = i => { try { JOBS[i](); } catch { /* 音が使えない環�
 // ブラウザの決まりで、音を出す許可は最初のタップで得る（波形はもう用意済み）
 export function unlock() {
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = muted ? 0 : .8; out.connect(ctx.destination); loop('music', .22); } catch { return; } }
-  if (ctx.state === 'suspended') ctx.resume();
+  wake();
 }
 function source(name, vol, repeat) {
   if (!ctx || !B[name]) return null;
@@ -53,4 +53,8 @@ export function loop(name, vol) {
 }
 export const quiet = () => { for (const k in loops) if (k !== 'music') loop(k, 0); };
 export function mute(v) { muted = v; if (out) out.gain.value = v ? 0 : .8; }
-document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+// 裏に回ったとき・ポーズ・広告の間は音を止める。理由がすべてなくなったら戻す
+const holds = new Set();
+function wake() { if (!ctx) return; if (holds.size) ctx.suspend(); else if (ctx.state !== 'running') ctx.resume(); }
+export function hold(why, on) { if (on) holds.add(why); else holds.delete(why); wake(); }
+document.addEventListener('visibilitychange', () => hold('hidden', document.hidden));

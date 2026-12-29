@@ -9,5 +9,14 @@
 "g_flesh":"身","g_skin":"皮","g_heat":"火加減","g_tender":"やわらかさ",
 "p_great":"お見事","p_good":"上出来","p_miss":"おしい","p_wait":"タレを焼きつけて","p_enough":"タレは十分","p_burnt":"焦げた！","p_sauce_first":"まずタレを",
 "r0":"見習い","r1":"串打ち三年","r2":"裂き八年","r3":"焼き一生","again":"もう一度","home":"タイトルへ","share":"シェアする",
-"shareText":"{style}の鰻の蒲焼きを焼き上げました。{score}点「{rank}」","keys":"キーボード","k_tap":"タップ・なぞる","sound":"音","error":"3D表示を開始できませんでした。"
+"shareText":"{style}の鰻の蒲焼きを焼き上げました。{score}点「{rank}」","keys":"キーボード","k_tap":"タップ・なぞる","sound":"音","error":"3D表示を開始できませんでした。",
+"pause": "一時停止",
+"resume": "再開する",
+"redoQ": "この工程をやり直せます",
+"redoAd": "広告を見てやり直す",
+"next": "次へ",
+"redo": "やり直し{n}回",
+"p_noad": "広告を読み込めませんでした",
+"privacy": "プライバシーポリシー",
+"adset": "広告の設定"
 }

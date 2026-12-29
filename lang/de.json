@@ -52,5 +52,14 @@
 "keys": "Tastatur",
 "k_tap": "Tippen / nachfahren",
 "sound": "Ton",
-"error": "3D-Grafik konnte nicht gestartet werden."
+"error": "3D-Grafik konnte nicht gestartet werden.",
+"pause": "Pause",
+"resume": "Fortsetzen",
+"redoQ": "Du kannst diesen Schritt wiederholen",
+"redoAd": "Werbung ansehen und wiederholen",
+"next": "Weiter",
+"redo": "Wiederholt: {n}",
+"p_noad": "Werbung konnte nicht geladen werden",
+"privacy": "Datenschutzerklärung",
+"adset": "Werbeeinstellungen"
 }

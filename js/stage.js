@@ -68,7 +68,7 @@ export function createStage(canvas, low) {
   new ResizeObserver(size).observe(canvas); size();
 
   // 動きはすべてこのループの時間で進むので、裏に回っても飛ばない
-  let tweens = [], update = null, last = 0, slow = 0, frames = 0, sway = 0, clock = 0;
+  let tweens = [], update = null, last = 0, slow = 0, frames = 0, sway = 0, clock = 0, paused = false;
   const tween = (sec, fn, ease = k => k * k * (3 - 2 * k)) => new Promise(ok => tweens.push({ t: 0, sec, fn, ease, ok }));
   function frame(now) {
     requestAnimationFrame(frame);
@@ -76,7 +76,7 @@ export function createStage(canvas, low) {
     const dt = Math.min(.05, raw / 1000);
     // 重い端末では解像度を自動で下げる
     frames++; slow += raw; if (frames === 45) { if (slow / 45 > (low ? 22 : 28) && pr > .75) { pr = Math.max(.75, pr * .85); if (post && pr < 1) { post = null; r.setRenderTarget(null); pr = 1; } size(); } frames = slow = 0; }
-    advance(dt); draw();
+    if (!paused) advance(dt); draw();
   }
   function advance(dt) {
     clock += dt;
@@ -94,7 +94,7 @@ export function createStage(canvas, low) {
   return {
     r, scene, cam, root, fx, tween, ground, portrait,
     view(f) { const first = !view; view = f; fit(first); }, onUpdate(f) { update = f; }, setSway(s) { sway = s; dofGoal = s ? 1 : .35; },
-    advance, draw, start() { requestAnimationFrame(t => { last = t; frame(t); }); },
+    advance, draw, pause(v) { paused = v; }, start() { requestAnimationFrame(t => { last = t; frame(t); }); },
     reset() { tweens = []; update = null; fx.clear(); root.traverse(o => { if (o.isMesh && !o.userData.keep) o.geometry.dispose(); }); root.clear(); },
   };
 }

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Eel Grill Master</string>
+    <string name="title_activity_main">Eel Grill Master</string>
+    <string name="package_name">jp.techgym.eel</string>
+    <string name="custom_url_scheme">jp.techgym.eel</string>
+    <!-- AdMob のアプリ ID。いまは Google 公式のテスト用。本番の ID が決まったら差し替える -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

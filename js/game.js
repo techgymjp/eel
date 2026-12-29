@@ -8,7 +8,7 @@ const L = M.L, sat = v => Math.max(0, Math.min(1, v)), mix = (a, b, k) => a + (b
 
 export function createGame(stage, ui, low) {
   const { root, fx, tween } = stage;
-  let input = {}, token = 0, eel, style, C, busy = false;
+  let input = {}, token = 0, eel, style, C, busy = false, pins = [];
   const pause = s => tween(s, () => {});
   const add = (...o) => { root.add(...o); return o[0]; };
   const each = f => { let c = null; stage.onUpdate((dt, t) => f(dt, t)); return c; };
@@ -33,12 +33,21 @@ export function createGame(stage, ui, low) {
     for (let i = 0; i < 40; i++) { const u = i / 39; o.position.set(xOf(u), .34, line(u)); o.rotation.x = -Math.PI / 2; o.updateMatrix(); dots.setMatrixAt(i, o.matrix); }
     dots.renderOrder = 8; dots.frustumCulled = false;
     return new Promise(ok => {
-      let p = 0, want = 0, z = line(0), on = false, err = 0, w = 0, sfx = 0; tool.position.set(xOf(0), .2, z);
-      const take = e => { const g = stage.ground(e, .2); if (!g) return; const u = g.x / L + .5; if (u < p + .25) { want = Math.max(p, Math.min(1, u)); z = Math.max(-.35, Math.min(.35, g.z)); } };
-      input = { down(e) { const g = stage.ground(e, .2); if (g && Math.abs(g.x / L + .5 - p) < .22) { on = true; take(e); } }, move(e) { if (on) take(e); }, up() { on = false; }, key: v => { on = v; if (v) { want = 1; z = null; } } };
+      // 指の軌跡は「線からのずれ」として want まで記録し、包丁 p があとから同じ軌跡をたどる。
+      // 速くなぞっても、離れた所からなぞり直しても、続きから進む
+      const N = 200, off = new Float32Array(N + 1);
+      let p = 0, want = 0, keyed = false, from = null, err = 0, w = 0, sfx = 0; tool.position.set(xOf(0), .2, line(0));
+      const at = e => { const g = stage.ground(e, .2); if (!g) return null; const u = sat(g.x / L + .5); return { u, d: Math.max(-.35, Math.min(.35, g.z)) - line(u) }; };
+      const reach = (to, a, b) => { to = Math.min(1, to); if (to <= want) return; for (let i = Math.ceil(want * N); i <= to * N; i++) off[i] = mix(a, b, (i / N - want) / (to - want)); want = to; };
+      input = {
+        down(e) { from = at(e); if (from && Math.abs(from.u - want) < .22) reach(from.u, from.d, from.d); },
+        move(e) { if (!from) return; const q = at(e); if (!q) return; if (q.u > from.u) reach(q.u - want < .25 ? Math.max(q.u, want + q.u - from.u) : want + q.u - from.u, from.d, q.d); from = q; },
+        up() { from = null; keyed = false; }, key: v => { keyed = v; },
+      };
       each(dt => {
-        const zz = z ?? line(p) + Math.sin(p * 40) * .02;
-        if (on) { const n = Math.min(want, p + dt * .75); if (n > p) { err += Math.abs(zz - line(n)) * (n - p); w += n - p; sfx -= n - p; if (sfx <= 0) { S.play('cut', .5); sfx = .06; } p = n; } }
+        if (keyed) reach(p + dt * .75, Math.sin(p * 40) * .02, Math.sin(p * 40) * .02);
+        const n = Math.min(want, p + dt * (.75 + (want - p) * 1.2)), dev = off[Math.round(n * N)], zz = line(n) + dev;
+        if (n > p) { err += Math.abs(dev) * (n - p); w += n - p; sfx -= n - p; if (sfx <= 0) { S.play('cut', .5); sfx = .06; } p = n; }
         tool.position.set(xOf(p), .2, mix(tool.position.z, zz, .4)); tool.rotation.y = Math.sin(p * 60) * .05; onMove(p); dots.count = 40; dots.visible = true; dots.material.opacity = .85;
         if (p >= .995) { input = {}; stage.onUpdate(null); root.remove(dots); ok(R.aimScore(err / w, .035, .24)); }
       });
@@ -79,7 +88,7 @@ export function createGame(stage, ui, low) {
         const t = (i + .5) / F.skewers * span * .9 - span * .45, r = await aim({ obj: sk, x0: t, target: t, amp: .34, speed: 2.6 + i * .45, mark: mk, max: .26 });
         S.play('poke', .8); await tween(.2, k => { sk.position.z = mix(off + len * .78, off, k); }); eel.skewers.push(sk); s.push(r.score); pop(r.score); await pause(.15);
       }
-      await pause(.6); return R.mean(s);
+      pins = eel.skewers.map(q => q.position.x); await pause(.6); return R.mean(s);
     },
     grill: () => fire(false),
     async steam() {
@@ -92,7 +101,7 @@ export function createGame(stage, ui, low) {
       const got = await new Promise(ok => {
         each(dt => { t += dt; v = Math.min(110, v + dt * (10 + 5 * Math.sin(t * 1.7))); acc += dt; if (acc > (low ? .16 : .08)) { acc = 0; const a = Math.random() * 6.3; fx.steam(Math.cos(a) * 1.1, .6, Math.sin(a) * 1.2, .1 + v / 900); } box.lid.rotation.z = Math.sin(t * 23) * .004 * v / 60; ui.gauges([{ k: 'tender', v: v / 110, lo: R.TENDER[0] / 110, hi: R.TENDER[1] / 110 }]); if (v >= 110) go(); });
         const go = () => { input = {}; stage.onUpdate(null); ok(v); };
-        input = { tap: go, btn: go };
+        input = { btn: b => { if (b === 'b_lift') go(); } }; // 背景に触れても引き上げない
       });
       ui.gauges(null); ui.buttons(null); wet(1); C.d = C.d.map((d, i) => d * (i ? .9 : .88)); fx.burst(0, .6, 0); S.play('sauce', .35);
       await tween(.8, k => { box.lid.position.set(0, mix(.63, 2.4, k), mix(0, -2.6, k)); }); const s = R.zone(got, R.TENDER, 4); pop(s); S.loop('steam', 0);
@@ -167,6 +176,7 @@ export function createGame(stage, ui, low) {
         ui.gauges([q(0), q(1), { k: 'heat', v: h, lo: .5, hi: .82, fire: 1 }]); if (sauce) ui.coats(C.tare, C.wet > 0);
       });
       const btn = b => {
+        if (!btns.includes(b)) return; // この工程にないボタン（キー操作）は無視する
         if (b === 'b_fan') return act.b_fan(); if (busy) return;
         if (b === 'b_done') { if (sauce && !C.tare) return ui.pop('sauce_first'); input = {}; stage.onUpdate(null); eel.U.uBoil.value = 0; return ok(R.cookScore(C, zone, sauce ? R.COATS : 0)); }
         act[b]?.();
@@ -176,6 +186,14 @@ export function createGame(stage, ui, low) {
     ui.gauges(null); ui.buttons(null); ui.coats(null); S.loop('sizzle', 0); S.loop('fire', 0); pop(score);
     const y = E.position.y, rz = E.rotation.z; await tween(.8, k => { E.position.y = mix(y, 1.2, k); E.rotation.z = rz * (1 - k); }); await pause(.4);
     return score;
+  }
+
+  // 工程をやり直すとき、串を打った鰻をその工程の始めの状態に戻す
+  function rebuild(cook) {
+    const kan = style === 'kanto', len = kan ? 2.7 : 1.95; C = cook; eel = new M.Eel(style);
+    R.STYLES[style].pieces.forEach(([a, b], i) => { const p = eel.piece(a, b, .02); if (kan) p.position.z = i ? .5 : -.5; });
+    for (const x of pins) { const q = M.skewer(len, !kan); q.position.set(x, .055, kan ? .25 : .3); eel.group.add(q); eel.skewers.push(q); }
+    if (C) eel.look(C.d[0], C.d[1], C.tare, 0);
   }
 
   // 重箱への盛り付け。s があれば操作あり、なければ飾り用の完成品
@@ -194,13 +212,13 @@ export function createGame(stage, ui, low) {
     // 奥の身から一切れを箸で持ち上げる
     const at = kan ? 0 : 1, [p, x, z] = ps[at], u0 = cuts[at], u1 = cuts[at + 1], um = kan ? .335 : u0 + (u1 - u0) * .4, px = p.position.x; eel.drop(p);
     const rest = eel.piece(u0, um, -.07, .1), bit = eel.piece(um, u1, -.1, .125), hold = new THREE.Group(), from = px + (um - u0) / 2 * L;
-    rest.position.set(px - (u1 - um) / 2 * L, .045, z); hold.add(bit); eel.group.add(hold); const c1 = M.chopstick(), c2 = M.chopstick(); c1.position.set(-.26, .235, .1); c1.rotation.set(0, .2, .13); c2.position.set(-.1, -.03, -.12); c2.rotation.set(0, .14, .2); hold.add(c1, c2);
+    rest.position.set(px - (u1 - um) / 2 * L, .045, z); hold.add(bit); bit.traverse(o => { o.castShadow = false; }); eel.group.add(hold); const c1 = M.chopstick(), c2 = M.chopstick(); c1.position.set(-.26, .235, .1); c1.rotation.set(0, .2, .13); c2.position.set(-.1, -.03, -.12); c2.rotation.set(0, .14, .2); hold.add(c1, c2);
     const pose = k => { hold.position.set(mix(from, .3, k), mix(.045, .6, k), mix(z, .1, k)); hold.rotation.set(.1 * k, 0, -.08 * k); bit.rotation.y = -1.02 * k; bit.scale.y = 1 + .45 * k; };
     beauty(hold);
     if (s) { c1.visible = c2.visible = false; pose(0); await pause(.5); c1.visible = c2.visible = true; S.play('poke', .25); await tween(1.3, pose); } else pose(1);
   }
   function beauty(hold) {
-    stage.view(p => p ? { half: [1.42, .2, 1.05], at: [.4, .1, .05], tilt: 44, turn: 24, top: ui.space?.[0] ?? .09, bottom: ui.space?.[1] ?? .53 } : ui.space ? { half: [1.4, .1, .95], at: [.55, .1, .1], tilt: 42, turn: 24, top: .17, bottom: .1 } : { half: [1.95, .3, 1.05], at: [-.3, .1, .05], tilt: 41, turn: 24, top: .05, bottom: .05 });
+    stage.view(p => p ? { half: [1.42, .2, 1.05], at: [.4, .1, .05], tilt: 44, turn: 24, top: ui.space?.[0] ?? .09, bottom: ui.space?.[1] ?? .53 + ui.lift } : ui.space ? { half: [1.4, .1, .95], at: [.55, .1, .1], tilt: 42, turn: 24, top: .17, bottom: .1 } : { half: [1.95, .3, 1.05], at: [-.3, .1, .05], tilt: 41, turn: 24, top: .05, bottom: .05 });
     stage.setSway(.12); let acc = 0; each((dt, t) => { acc += dt; if (acc > (low ? .3 : .11)) { acc = 0; const q = hold.position; Math.random() < .6 ? fx.steam(q.x * .6, q.y + .1, q.z, .1) : fx.steam(Math.random() < .5 ? 1.8 : 0, .1, Math.random() < .5 ? -.7 : 0, .07); } hold.position.y = hold.position.y + Math.sin(t * 1.1) * .0002; });
   }
 
@@ -212,8 +230,14 @@ export function createGame(stage, ui, low) {
     async play(st) {
       const me = ++token, sc = {}; style = st; ui.space = null;
       for (const [i, n] of R.STYLES[st].stages.entries()) {
-        stage.reset(); stage.setSway(0); input = {}; ui.stage(n, i, R.STYLES[st].stages.length);
-        sc[n] = await STAGE[n](); if (me !== token) return null;
+        const cook = i > 2 ? { ...C, d: [...C.d] } : null;
+        for (let again = false; ; again = true) {
+          stage.reset(); stage.setSway(0); input = {}; S.quiet(); ui.stage(n, i, R.STYLES[st].stages.length);
+          if (again && i > 1) rebuild(cook && { ...cook, d: [...cook.d] });
+          sc[n] = await STAGE[n](); if (me !== token) return null;
+          const redo = await ui.retry(sc[n]); if (me !== token) return null;
+          if (!redo) break;
+        }
       }
       ui.help(null); await pause(1.6); if (me !== token) return null; S.play('finish', .8); return sc;
     },

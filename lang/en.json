@@ -52,5 +52,14 @@
 "keys": "Keyboard",
 "k_tap": "Tap / trace",
 "sound": "Sound",
-"error": "Could not start 3D graphics."
+"error": "Could not start 3D graphics.",
+"pause": "Paused",
+"resume": "Resume",
+"redoQ": "You can redo this step",
+"redoAd": "Watch an ad to redo",
+"next": "Next",
+"redo": "Redone: {n}",
+"p_noad": "The ad could not load",
+"privacy": "Privacy policy",
+"adset": "Ad settings"
 }
