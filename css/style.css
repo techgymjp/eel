@@ -38,7 +38,7 @@ select{max-width:200px;padding-inline:14px}select option{background:#2a170e;colo
 #hud footer{padding:36px 14px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center;background:linear-gradient(transparent,rgba(27,15,10,.9) 45%)}
 #help{text-align:center;max-width:40em;text-wrap:balance}
 #btns{display:flex;gap:8px;width:min(560px,100%)}#btns:empty,#gauges:empty{display:none}
-#btns button{pointer-events:auto;flex:1 1 0;min-height:58px;padding:6px 4px;background:#7b3b0f;line-height:1.2;overflow-wrap:anywhere}
+#btns button{pointer-events:auto;flex:1 1 auto;min-height:58px;padding:6px 4px;background:#7b3b0f;line-height:1.2}
 #btns .b_done,#btns .b_lift{background:var(--red)}#btns .b_fan{background:#b8480c}
 #gauges{display:grid;gap:7px;width:min(560px,100%)}
 #gauges div{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;font-size:14px;line-height:1.2}
@@ -57,7 +57,7 @@ select{max-width:200px;padding-inline:14px}select option{background:#2a170e;colo
 #corner .on,#corner .off{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#corner .off,.muted .on{display:none}.muted .off{display:block!important}
 [lang=ur]{line-height:1.9}[lang=ur] h1,[lang=ur] h2{line-height:1.8}
 @media(max-aspect-ratio:85/100){#result{justify-content:flex-end}#result .paper{padding:16px}#rscore{font-size:60px}#rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){.cards{grid-template-columns:1fr}.cards button{padding:18px 20px}#start{width:100%}#title .menu{width:100%}#how,#lang{flex:1 1 0;padding-inline:10px}#gauges div{grid-template-columns:78px 1fr}#btns button{font-size:15px}}
+@media(max-width:480px){.cards{grid-template-columns:1fr}.cards button{padding:18px 20px}#start{width:100%}#title .menu{width:100%}#how,#lang{flex:1 1 0;padding-inline:10px}#gauges div{grid-template-columns:78px 1fr}#btns button{font-size:14px}#lang{flex-grow:1.25;font-size:15px}}
 @media(min-aspect-ratio:1/1){#result{align-items:flex-start}#result .paper{width:min(430px,46vw)}#rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:480px){#hud footer{gap:5px;padding-top:14px}#btns button{min-height:44px}#help{font-size:14px}#rscore{font-size:44px}#result .paper{gap:4px;padding:12px}}
 @media(prefers-reduced-motion:reduce){#pop.go{animation-timing-function:step-end}}
