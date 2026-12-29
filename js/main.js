@@ -30,7 +30,7 @@ const ui = {
   help(k) { $('help').textContent = k ? T[k] : ''; },
   pop(k) { const p = $('pop'); p.textContent = T['p_' + k]; p.className = ''; void p.offsetWidth; p.className = 'go ' + k; },
   buttons(list) {
-    $('btns').replaceChildren(...(list || []).map(b => { const e = document.createElement('button'); e.className = b; e.textContent = T[b]; e.addEventListener('pointerdown', v => { v.preventDefault(); S.unlock(); game.input.btn(b); }); e.addEventListener('click', v => { if (v.detail === 0) game.input.btn(b); }); return e; }));
+    $('btns').replaceChildren(...(list || []).map(b => { const e = document.createElement('button'); e.className = b; e.textContent = T[b]; e.dataset.b = b; e.addEventListener('click', v => { if (v.detail === 0) press(e); }); return e; })); // detail 0 はキーボードや読み上げからの操作
   },
   gauges(list) {
     const g = $('gauges'); if (!list) { g.replaceChildren(); bars.length = 0; return; }
@@ -77,10 +77,18 @@ let muted = store.get('mute') === '1';
 const setMute = () => { S.mute(muted); $('mute').classList.toggle('muted', muted); $('mute').setAttribute('aria-pressed', muted); }; setMute();
 $('mute').onclick = () => { muted = !muted; store.set('mute', muted ? '1' : '0'); setMute(); S.unlock(); };
 
-const view = $('view'), live = f => e => { if (now === 'hud' && game) f(e); };
-view.addEventListener('pointerdown', live(e => { S.unlock(); try { view.setPointerCapture(e.pointerId); } catch { /* 合成イベント */ } game.input.down(e); }));
-view.addEventListener('pointermove', live(e => game.input.move(e)));
-for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, live(e => game.input.up(e)));
+function press(e) { S.unlock(); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); game.input.btn(e.dataset.b); }
+// 工程のボタンは、イベントの届き先に頼らず押した位置で判定する。
+// 背景へ届いてしまう環境でも、押したボタンだけが働く
+const buttonAt = e => [...$('btns').children].find(b => { const q = b.getBoundingClientRect(); return e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom; });
+const live = f => e => { if (now === 'hud' && game) f(e); };
+addEventListener('pointerdown', live(e => {
+  if (!e.isPrimary || e.button > 0 || e.target.closest?.('#corner')) return;
+  const b = buttonAt(e); if (b) { e.preventDefault(); e.stopPropagation(); press(b); return; }
+  S.unlock(); game.input.down(e);
+}), true);
+addEventListener('pointermove', live(e => game.input.move(e)));
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, live(e => game.input.up(e)));
 const KEYS = { KeyF: 'b_flip', KeyA: 'b_fan', KeyT: 'b_sauce', Enter: 'b_done' };
 addEventListener('keydown', live(e => {
   if (e.target.closest?.('button')) return;

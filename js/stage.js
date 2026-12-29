@@ -25,13 +25,13 @@ export function createStage(canvas, low) {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('c', new THREE.BufferAttribute(new Float32Array(N * 4), 4)); g.setAttribute('z', new THREE.BufferAttribute(new Float32Array(N), 1));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending, uniforms: { h: { value: 1 } },
       vertexShader: 'attribute vec4 c;attribute float z;uniform float h;varying vec4 v;void main(){v=c;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(z*h/-p.z,420.);}',
-      fragmentShader: `varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=1.-smoothstep(0.,1.,d);gl_FragColor=vec4(${low ? 'v.rgb' : 'pow(v.rgb,vec3(2.2))'},v.a*a*a);if(gl_FragColor.a<.004)discard;}` });
+      fragmentShader: `varying vec4 v;void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.;float a=1.-smoothstep(0.,1.,d);a*=mix(1.,.45+.55*sin(q.x*13.+sin(q.y*9.+v.a*30.)*2.),step(.62,v.g)*.75);gl_FragColor=vec4(${low ? 'v.rgb' : 'pow(v.rgb,vec3(2.2))'},v.a*a*a);if(gl_FragColor.a<.004)discard;}` });
     const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 9; scene.add(p); return { p, list: [] };
   });
   const emit = (add, x, y, z, o) => { const l = pts[add ? 1 : 0].list; if (l.length >= N) l.shift(); l.push({ x, y, z, vx: 0, vy: .5, vz: 0, g: 0, s: .4, grow: .4, a: .2, life: 1.5, t: 0, c: [1, 1, 1], ...o }); };
   const R = v => (Math.random() * 2 - 1) * v;
   const fx = {
-    steam: (x, y, z, a = .13) => emit(0, x + R(.6), y, z + R(.6), { vx: R(.06), vy: .45 + Math.random() * .3, vz: R(.06), s: .3, grow: .55, a, life: 2.2, c: [1, .96, .9] }),
+    steam: (x, y, z, a = .13) => emit(0, x + R(.6), y, z + R(.6), { vx: R(.06), vy: .45 + Math.random() * .3, vz: R(.06), s: .45, grow: .7, a: a * .8, life: 2.6, c: [1, .96, .9] }),
     smoke: (x, y, z, a = .16) => emit(0, x, y, z, { vx: R(.12), vy: .7 + Math.random() * .4, vz: R(.12), s: .25, grow: .8, a, life: 1.7, c: [.75, .68, .62] }),
     drip: (x, y, z, land) => emit(0, x, y, z, { vy: 0, g: -5, s: .05, grow: 0, a: 1, life: .5, c: [.75, .33, .06], floor: -.62, land }),
     flare: (x, y, z, n = 5) => { for (let i = 0; i < n; i++) emit(1, x + R(.1), y, z + R(.1), { vx: R(.15), vy: .9 + Math.random(), vz: R(.15), s: .34, grow: -.35, a: .7, life: .45, c: [1, .4, .08] }); },

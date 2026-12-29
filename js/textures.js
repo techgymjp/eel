@@ -14,16 +14,23 @@ export const fbm = (x, y, n = 4) => { let v = 0, a = .5; for (; n--; a /= 2, x =
 const sat = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const ss = (a, b, v) => { v = sat((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 
-// 身：背骨の跡から W 字に走る細かな筋節。一節ずつふっくら丸く、繊維がほぐれている
+// 身の断面：中央は腹の平らなくぼみ、その両側に二本ずつ身の帯が並ぶ
+export function bands(a) {
+  const hump = (c, w) => Math.max(0, 1 - Math.abs((a - c) / w) ** 2.6);
+  return Math.max(.42 * hump(0, .23), hump(.42, .2), .86 * hump(.8, .2));
+}
+export const seam = a => Math.exp(-(((a - .225) / .022) ** 2)) + .8 * Math.exp(-(((a - .61) / .018) ** 2)) + .5 * Math.exp(-((a / .012) ** 2));
+// 帯は定規で引いたようには並ばない
+export const wander = (u, s) => { const a = Math.abs(s); return a + (fbm(u * 5 + (s < 0 ? 20 : 0), 3, 2) - .375) * .2 * a * (1 - a) * 3; };
+// 身の表面：横に走る細かな筋節と、脂とタレが泡立って固まった粒立ち
 export function fleshHeight(u, v) {
-  const a = Math.abs(v), side = v < 0 ? 40 : 0;
-  const warp = (fbm(u * 15 + side, v * 3.2 + 9, 3) - .47) * 3.2;
-  const p = u * 92 + (a * 6.5 - 4.6 * a * a) + warp, c = Math.floor(p), f = p - c;
-  const amp = .45 + .55 * noise(p * .9 + side, v * 6);                // 節の盛り上がりは場所ごとに違う
-  const seg = Math.pow(Math.sin(Math.PI * Math.pow(f, .8)), .75) * amp;
-  const fiber = noise(p * 6 + v * 3, v * 42) * .6 + noise(p * 15, v * 95) * .4, lump = fbm(u * 30 + side, v * 10, 3);
-  const groove = 1 - Math.exp(-((a * 34) ** 2)) * .5;
-  return sat((.04 + .42 * seg + .2 * fiber + .42 * lump) * groove);
+  const a = wander(u, v), side = v < 0 ? 40 : 0, mid = 1 - ss(.16, .24, a);
+  const warp = (fbm(u * 15 + side, v * 3.2 + 9, 3) - .47) * 3;
+  const p = u * 92 + (a * 6.5 - 4.6 * a * a) + warp, f = p - Math.floor(p);
+  const seg = Math.pow(Math.sin(Math.PI * Math.pow(f, .8)), .75) * (.35 + .65 * noise(p * .9 + side, v * 6));
+  const w = fbm(u * 70, v * 24, 2) * 1.6, grain = 1 - Math.abs(noise(u * 200 + w, v * 66 + w) * 2 - 1), fine = noise(u * 560, v * 190);
+  const lump = fbm(u * 34 + side, v * 11, 3);
+  return sat((.02 + (.34 - .2 * mid) * seg + (.27 - .1 * mid) * grain + .06 * fine + .4 * lump) * (1 - .5 * Math.min(1, seam(a + (noise(u * 40, side) - .5) * .03))));
 }
 // 皮：細かなちぢみと、炙られてできる気泡
 export function skinHeight(u, v) {
@@ -44,9 +51,9 @@ export function surface(hf, w, h, bump) {
     H[i] = hf(u, v);
     D[i * 4] = H[i] * 255; D[i * 4 + 1] = sat(fbm(u * 11 + 31, v * 4 + 4, 5) * 1.7 - .32) * 255;
     D[i * 4 + 2] = noise(u * 190, v * 64) * 255; 
-    // A=焦げの出やすさ。炭に近い「節の山」と縁から焦げていく
-    const e = Math.abs(v), q = fbm(u * 24, v * 8 + 50, 4), fine = fbm(u * 120, v * 40, 3);
-    D[i * 4 + 3] = sat((q - .47) * 1.5 + (H[i] - .42) * .75 + (fine - .47) * .55 + ss(.7, 1, e) * .3 + .32) * 255;
+    // A=焦げの出やすさ。帯の境目と縁、粒の頂から焦げていく
+    const e = wander(u, v), q = fbm(u * 26, v * 9 + 50, 4), fine = fbm(u * 130, v * 44, 3);
+    D[i * 4 + 3] = sat((q - .47) * 1.15 + (H[i] - .38) * .55 + (fine - .47) * .8 + ss(.86, 1, e) * .42 + Math.min(1, seam(e + (noise(u * 40, v < 0 ? 40 : 0) - .5) * .03)) * .2 + .27) * 255;
   }
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const l = H[y * w + (x ? x - 1 : 0)], r = H[y * w + Math.min(w - 1, x + 1)], d = H[(y ? y - 1 : 0) * w + x], t = H[Math.min(h - 1, y + 1) * w + x];
@@ -72,12 +79,13 @@ export function ash(size) {
   }
   return tex(D, size, size);
 }
-// たくあんの切り口：中心の筋と、しみた濃淡
+// たくあんの切り口：芯は淡く、放射状の繊維が走り、皮の近くは濃く透ける
 export function pickle(n) {
   const D = new Uint8Array(n * n * 4);
   for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) {
-    const a = x / n * 2 - 1, b = y / n * 2 - 1, r = Math.hypot(a, b), g = sat(.78 + .3 * fbm(x / 9, y / 9, 3) - .2 * ss(.8, 1, r) + .08 * noise(Math.atan2(b, a) * 14 + 60, r * 4));
-    D[i] = 255 * Math.min(1, g + .06); D[i + 1] = 245 * g; D[i + 2] = 200 * g; D[i + 3] = 255;
+    const a = x / n * 2 - 1, b = y / n * 2 - 1, q = Math.hypot(a, b), t = Math.atan2(b, a), c = Math.cos(t), s = Math.sin(t);
+    const ray = noise(c * 17 + 40, s * 17 + 40 + q * 1.4) * .6 + noise(c * 38 + 90, s * 38 + 90 + q * 3) * .4, f = ss(.5, .85, ray) * ss(.05, .3, q) * (1 - ss(.78, .9, q)), cloud = fbm(a * 3 + 9, b * 3 + 9, 3), skin = ss(.8, .96, q), ring = Math.exp(-(((q - .8) / .03) ** 2));
+    D[i] = 255 * sat(.965 + f * .03 - skin * .05); D[i + 1] = 255 * sat(.80 + f * .10 + (cloud - .45) * .10 - skin * .13 + ring * .03); D[i + 2] = 255 * sat(.20 + f * .28 + (cloud - .45) * .2 - skin * .14 + ring * .08); D[i + 3] = 255;
   }
   return tex(D, n, n, true);
 }

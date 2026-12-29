@@ -171,7 +171,7 @@ export function createGame(stage, ui, low) {
         if (b === 'b_done') { if (sauce && !C.tare) return ui.pop('sauce_first'); input = {}; stage.onUpdate(null); eel.U.uBoil.value = 0; return ok(R.cookScore(C, zone, sauce ? R.COATS : 0)); }
         act[b]?.();
       };
-      input = { btn, tap: () => btn('b_flip') };
+      input = { btn }; // 背景のタップでは何も起こさない
     });
     ui.gauges(null); ui.buttons(null); ui.coats(null); S.loop('sizzle', 0); S.loop('fire', 0); pop(score);
     const y = E.position.y, rz = E.rotation.z; await tween(.8, k => { E.position.y = mix(y, 1.2, k); E.rotation.z = rz * (1 - k); }); await pause(.4);
@@ -180,7 +180,7 @@ export function createGame(stage, ui, low) {
 
   // 重箱への盛り付け。s があれば操作あり、なければ飾り用の完成品
   async function dish(cuts, s) {
-    table(-.57); add(M.contact(2.9, 3.2)).position.y = -.565; for (const z of [.75, -.55]) { const q = add(M.contact(1.25, 1.25, .6)); q.position.set(1.8, -.563, z); } add(M.jubako()); add(M.sides()); eel.clear(); eel.skewers.forEach(q => eel.group.remove(q)); eel.skewers = []; add(eel.group); eel.group.position.set(0, .03, 0); eel.group.scale.set(1.2, 1, 1.16);
+    table(-.57); add(M.contact(2.9, 3.2)).position.y = -.565; for (const [w, d, x, z] of [[1.5, 1, 1.74, .3], [1.4, 1.4, 1.86, -.7]]) { const q = add(M.contact(w, d, .65)); q.position.set(x, -.563, z); } add(M.jubako()); add(M.sides()); eel.clear(); eel.skewers.forEach(q => eel.group.remove(q)); eel.skewers = []; add(eel.group); eel.group.position.set(0, .03, 0); eel.group.scale.set(1.2, 1, 1.16);
     const kan = cuts.length === 3, n = cuts.length - 1, ps = [];
     for (let i = 0; i < n; i++) { const p = eel.piece(cuts[i], cuts[i + 1], -.07, .1); p.visible = false; ps.push([p, kan ? 0 : (i % 2 ? .39 : -.39), kan ? (i ? .53 : -.53) : (i < 2 ? -.52 : .52)]); }
     const drop = async (p, x, z, x2 = x) => { p.visible = true; p.position.z = z; await tween(.28, k => { p.position.y = mix(.9, .045, k * k); p.position.x = x2; }); S.play('thud', .35); for (let i = 0; i < 4; i++) fx.steam(x, .3, z, .16); };
@@ -189,13 +189,19 @@ export function createGame(stage, ui, low) {
       if (kan) { ui.help('h_drop'); const mk = marker(.9, .16); for (const [i, [p, x, z]] of ps.entries()) { p.visible = true; p.position.set(0, .9, z); mk.position.z = z; const r = await aim({ obj: p, x0: 0, target: 0, amp: .62, speed: 2.5 + i, mark: mk, free: .04, max: .45 }); s.push(r.score); await drop(p, x, z, Math.max(-.2, Math.min(.2, r.err))); pop(r.score); await pause(.3); } }
       else { ui.help(null); for (const [p, x, z] of ps) await drop(p, x, z); }
     } else for (const [p, x, z] of ps) { p.visible = true; p.position.set(x, .045, z); }
-    const sp = add(M.sansho(low ? 160 : 420)); const y = .185;
-    if (s) { ui.help(null); await tween(.6, k => { sp.position.set(-.1, mix(1.6, y, k), .1); }); } else sp.position.set(-.1, y, .1);
-    beauty();
+    const sp = add(M.sansho(low ? 60 : 140)), leaf = add(M.kinome()), y = .165; leaf.rotation.set(.12, .75, .1); leaf.scale.setScalar(.85); leaf.position.set(-.5, y + .02, .55); sp.position.set(-.3, y, .5);
+    if (s) { ui.help(null); await tween(.6, k => { sp.position.y = mix(1.6, y, k); leaf.position.y = mix(1.4, y + .02, k); }); }
+    // 奥の身から一切れを箸で持ち上げる
+    const at = kan ? 0 : 1, [p, x, z] = ps[at], u0 = cuts[at], u1 = cuts[at + 1], um = kan ? .335 : u0 + (u1 - u0) * .4, px = p.position.x; eel.drop(p);
+    const rest = eel.piece(u0, um, -.07, .1), bit = eel.piece(um, u1, -.1, .125), hold = new THREE.Group(), from = px + (um - u0) / 2 * L;
+    rest.position.set(px - (u1 - um) / 2 * L, .045, z); hold.add(bit); eel.group.add(hold); const c1 = M.chopstick(), c2 = M.chopstick(); c1.position.set(-.26, .235, .1); c1.rotation.set(0, .2, .13); c2.position.set(-.1, -.03, -.12); c2.rotation.set(0, .14, .2); hold.add(c1, c2);
+    const pose = k => { hold.position.set(mix(from, .3, k), mix(.045, .6, k), mix(z, .1, k)); hold.rotation.set(.1 * k, 0, -.08 * k); bit.rotation.y = -1.02 * k; bit.scale.y = 1 + .45 * k; };
+    beauty(hold);
+    if (s) { c1.visible = c2.visible = false; pose(0); await pause(.5); c1.visible = c2.visible = true; S.play('poke', .25); await tween(1.3, pose); } else pose(1);
   }
-  function beauty() {
-    stage.view(p => p ? { half: [1.25, .3, 1.25], at: [.12, 0, 0], tilt: 46, turn: 22, top: ui.space?.[0] ?? .09, bottom: ui.space?.[1] ?? .53 } : ui.space ? { half: [1.05, .1, 1.0], at: [.1, 0, 0], tilt: 45, turn: 24, top: .17, bottom: .02 } : { half: [1.5, .4, 1.2], at: [-.75, 0, 0], tilt: 42, turn: 24, top: .06, bottom: .06 });
-    stage.setSway(.16); let acc = 0; each(dt => { acc += dt; if (acc > (low ? .5 : .2)) { acc = 0; fx.steam(0, .2, 0, .07); } });
+  function beauty(hold) {
+    stage.view(p => p ? { half: [1.42, .2, 1.05], at: [.4, .1, .05], tilt: 44, turn: 24, top: ui.space?.[0] ?? .09, bottom: ui.space?.[1] ?? .53 } : ui.space ? { half: [1.4, .1, .95], at: [.55, .1, .1], tilt: 42, turn: 24, top: .17, bottom: .1 } : { half: [1.95, .3, 1.05], at: [-.3, .1, .05], tilt: 41, turn: 24, top: .05, bottom: .05 });
+    stage.setSway(.12); let acc = 0; each((dt, t) => { acc += dt; if (acc > (low ? .3 : .11)) { acc = 0; const q = hold.position; Math.random() < .6 ? fx.steam(q.x * .6, q.y + .1, q.z, .1) : fx.steam(Math.random() < .5 ? 1.8 : 0, .1, Math.random() < .5 ? -.7 : 0, .07); } hold.position.y = hold.position.y + Math.sin(t * 1.1) * .0002; });
   }
 
   return {

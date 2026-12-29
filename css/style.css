@@ -61,3 +61,4 @@ select{max-width:200px;padding-inline:14px}select option{background:#2a170e;colo
 @media(min-aspect-ratio:1/1){#result{align-items:flex-start}#result .paper{width:min(430px,46vw)}#rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:480px){#hud footer{gap:5px;padding-top:14px}#btns button{min-height:44px}#help{font-size:14px}#rscore{font-size:44px}#result .paper{gap:4px;padding:12px}}
 @media(prefers-reduced-motion:reduce){#pop.go{animation-timing-function:step-end}}
+#btns .hit{animation:hit .3s ease-out}@keyframes hit{0%{filter:brightness(1.9);transform:scale(.94)}100%{filter:none;transform:none}}

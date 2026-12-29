@@ -10,7 +10,7 @@ export const texJobs = [
   () => { X.skin = T.surface(T.skinHeight, low ? 512 : 1024, low ? 192 : 384, 4); },
   () => { X.board = T.wood(low ? 384 : 1024, [172, 120, 70], [226, 184, 128], 5); },
   () => { X.dark = T.wood(low ? 384 : 1024, [26, 13, 8], [84, 46, 26], 9); },
-  () => { X.ash = T.ash(128); X.ash2 = T.pickle(128); },
+  () => { X.ash = T.ash(128); X.takuan = T.pickle(low ? 128 : 256); },
 ];
 export const setLow = v => { low = v; };
 
@@ -25,10 +25,8 @@ function shape(u, s, k, flesh, plump, end, o) { // end: 切り口までの距離
   const f = k * s * Math.PI, r = w / (k * Math.PI), a = Math.abs(s);
   let t = 0;
   if (flesh && end > 0) {
-    // 中央の溝をはさんで左右がふっくら盛り上がり、縁へ薄くなる
-    const lobe = .8 + .3 * Math.exp(-(((a - .42) / .26) ** 2)) - .2 * Math.exp(-((a / .1) ** 2));
-    const e = Math.min(1, end), cut = Math.sqrt(1 - (1 - e) ** 2) * .55 + .45 * Math.min(1, end * 5), lump = T.fbm(u * 15, s * 3.4 + 5, 3) - .45;
-    t = cut * (plump * (.55 + w * .9) * lobe * Math.pow(Math.max(0, 1 - a ** 3.4), .62) + ((T.fleshHeight(u, s) - .4) * .02 + lump * .055) * (1 - a ** 6));
+    const lump = T.fbm(u * 15, s * 3.4 + 5, 3) - .45, cut = Math.min(1, .86 + .14 * end);
+    t = cut * (plump * (.55 + w * .9) * (.6 + .48 * T.bands(T.wander(u, s))) * Math.pow(Math.max(0, 1 - a ** 7), .5) + ((T.fleshHeight(u, s) - .4) * .022 + lump * .04) * (1 - a ** 6));
   }
   o[0] = (u - .5) * L; o[1] = r * (1 - Math.cos(f)) + Math.cos(f) * t; o[2] = r * Math.sin(f) - Math.sin(f) * t;
 }
@@ -43,13 +41,39 @@ function sheet(u0, u1, nu, nv, flesh) {
   g.userData = { nu, nv, u0, u1, flesh };
   return g;
 }
-export function bend(g, k, plump) {
+export function bend(g, k, plump, open = false) { // open: 端を閉じず、切り口の面（cap）でふさぐ
   const { nu, nv, u0, u1, flesh } = g.userData, P = g.attributes.position, o = [0, 0, 0];
   for (let i = 0, p = 0; i <= nu; i++) {
     const u = u0 + (u1 - u0) * i / nu, kk = typeof k === 'function' ? k(u) : k;
-    for (let j = 0; j <= nv; j++, p++) { shape(u, j / nv * 2 - 1, kk, flesh, plump, Math.min(i, nu - i) / nu * (u1 - u0) * L / .11, o); P.setXYZ(p, o[0], o[1], o[2]); }
+    for (let j = 0; j <= nv; j++, p++) { shape(u, j / nv * 2 - 1, kk, flesh, plump, Math.min(i, nu - i) / nu * (u1 - u0) * L / .11 + (open ? .001 : 0), o); P.setXYZ(p, o[0], o[1], o[2]); }
   }
   P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+}
+
+// 切り口：白くほぐれた身と、下に貼りつく黒い皮
+function cap(fg, sg, first) {
+  const { nu, nv } = fg.userData, nh = low ? 5 : 9, F = fg.attributes.position, S = sg.attributes.position, row = (first ? 0 : nu) * (nv + 1), P = [], UV = [], ix = [], d = first ? -1 : 1;
+  for (let j = 0; j <= nv; j++) for (let h = 0; h <= nh; h++) {
+    const k = h / nh, p = row + j, v = j / nv, bulge = Math.sin(k * Math.PI), rag = ((T.noise(j * 48 / nv * .55 + (first ? 70 : 0), k * 2.2) - .5) * .05 + (T.noise(j * 48 / nv * 1.4, k * 6 + 30) - .5) * .022) * bulge * ((first ? fg.userData.u0 === 0 : fg.userData.u1 === 1) ? .2 : 1);
+    P.push(F.getX(p) + d * rag, S.getY(p) + (F.getY(p) - S.getY(p)) * k, S.getZ(p) + (F.getZ(p) - S.getZ(p)) * k); UV.push(v, k);
+    if (j < nv && h < nh) { const a = j * (nh + 1) + h, b = a + nh + 1; first ? ix.push(a, a + 1, b, a + 1, b + 1, b) : ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+function capMat(U) {
+  const m = std({ roughness: .5, side: THREE.DoubleSide, normalMap: X.flesh.normal, normalScale: new THREE.Vector2(.5, .5) });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uData: { value: X.flesh.data }, uCook: U.uCook0, uTare: U.uTare });
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uData;uniform float uCook,uTare;')
+      .replace('#include <color_fragment>', `vec2 q=vNormalMapUv;vec4 D=texture2D(uData,vec2(q.y*.10+.2,q.x)),E=texture2D(uData,vec2(q.x*.31,q.y*.4+.3));
+float h=q.y+(E.b-.5)*.16,done=smoothstep(8.,45.,uCook);
+vec3 col=mix(vec3(.78,.50,.44),mix(vec3(.74,.55,.33),vec3(.97,.90,.76),smoothstep(.2,.6,E.r*.6+D.r*.5)),done);
+col=mix(col,vec3(.72,.27,.035),smoothstep(.66,.95,h)*clamp(uTare,0.,1.)*.95);
+col=mix(vec3(.022,.017,.015),col,smoothstep(.10,.24,h+(E.r-.4)*.14));
+diffuseColor.rgb=col;`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.16,.12,.07);');
+  };
+  return m;
 }
 
 const COMMON = `
@@ -68,13 +92,15 @@ float g=clamp(uTare/3.,0.,1.);
 // タレ：山では黄金がかった飴色、溝に溜まると濃い赤褐色
 float pool=clamp((.46-D.r)*2.1+(D.g-.5)*.7+.32,0.,1.);
 col*=mix(vec3(1.),exp(-vec3(.34,1.22,3.1)*(.62+pool*1.2)),pow(g,.4));
-vec3 glaze=mix(vec3(.43,.118,.012),vec3(.095,.017,.002),pool);
+vec3 glaze=mix(vec3(.45,.092,.011),vec3(.115,.018,.003),pool);
+float mid=1.-smoothstep(.15,.23,av);glaze=mix(glaze,vec3(.36,.125,.042)*mix(1.15,.7,pool),mid*.75);
 col=mix(col,glaze*mix(1.2,.72,smoothstep(58.,112.,loc)),g*.78);
 // 焦げ：飴色 → こげ茶 → 黒 と段階を踏み、いきなり黒くならない
 float k=D.a+(uCook-80.)*.011, on=smoothstep(42.,74.,uCook);
-float toast=smoothstep(.36,.74,k)*on, ch=max(smoothstep(.66,.98,k)*on,smoothstep(112.,134.,loc));
+float toast=smoothstep(.34,.72,k)*on, ch=max(smoothstep(.62,.90,k)*on,smoothstep(112.,134.,loc));
 col*=mix(vec3(1.),vec3(.42,.27,.20),toast*(.45+.4*g));
 col=mix(col,vec3(.011,.006,.004),ch*.93);
+col=mix(col,vec3(.016,.010,.008),smoothstep(.955,.985,av+(D.b-.5)*.03)*smoothstep(20.,60.,uCook));
 diffuseColor.rgb=col; gWet=max(g*(.55+.45*smoothstep(.2,.7,pool+D.b*.3)),uWet*.9)*(1.-ch*.75);
 #ifdef USE_CLEARCOAT
 // 炭火の上でふつふつと沸くタレと脂
@@ -86,7 +112,7 @@ float back=mix(smoothstep(.42,.72,av+(D.g-.5)*.2),1.-smoothstep(.34,.66,av+(D.g-
 float loc=uCook*(1.+(D.g-.5)*.5+(D.r-.5)*.5);
 float rim=back*(1.-back)*4.;
 vec3 raw=mix(lin(vec3(.92,.90,.84)),lin(vec3(.15,.17,.13))*(.7+.7*D.g),back)+lin(vec3(.50,.46,.22))*rim*.35;
-vec3 done=mix(lin(vec3(.80,.60,.36)),lin(vec3(.27,.22,.17)),back);
+vec3 done=mix(lin(vec3(.52,.42,.32)),lin(vec3(.16,.14,.13)),back);
 vec3 col=mix(raw,done,smoothstep(8.,60.,loc));
 col=mix(col,lin(vec3(.62,.36,.13)),smoothstep(.55,.95,D.r)*smoothstep(35.,80.,loc)*.75);
 float g=clamp(uTare/3.,0.,1.);
@@ -96,8 +122,8 @@ float ch=max(smoothstep(.50,.82,D.a+(uCook-75.)*.011)*smoothstep(42.,76.,uCook),
 col=mix(col,mix(col*.3,vec3(.012,.008,.006),ch),ch*.9);
 diffuseColor.rgb=col; gWet=max(max(g*.85,uWet),(1.-smoothstep(0.,40.,uCook))*.75)*(1.-ch*.4);`;
 function eelMat(flesh, U) {
-  const o = { normalMap: X[flesh ? 'flesh' : 'skin'].normal, normalScale: new THREE.Vector2(flesh ? 1 : .8, flesh ? 1 : .8), roughness: .5, envMap: ENV, envMapIntensity: .95 };
-  const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, specularIntensity: flesh ? .4 : .8, clearcoat: 1, clearcoatRoughness: .09, clearcoatNormalMap: o.normalMap, clearcoatNormalScale: new THREE.Vector2(.36, .36) });
+  const o = { normalMap: X[flesh ? 'flesh' : 'skin'].normal, normalScale: new THREE.Vector2(.8, .8), roughness: .5, envMap: ENV, envMapIntensity: .95 };
+  const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, specularIntensity: flesh ? .4 : .8, clearcoat: 1, clearcoatRoughness: .2, clearcoatNormalMap: o.normalMap, clearcoatNormalScale: new THREE.Vector2(.15, .15) });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uData: { value: X[flesh ? 'flesh' : 'skin'].data }, uCook: flesh ? U.uCook0 : U.uCook1 });
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + COMMON)
@@ -114,20 +140,21 @@ function eelMat(flesh, U) {
 export class Eel {
   constructor(style) {
     this.U = { uCook0: { value: 0 }, uCook1: { value: 0 }, uTare: { value: 0 }, uWet: { value: 0 }, uStyle: { value: style === 'kansai' ? 1 : 0 }, uGlow: { value: 0 }, uTime: { value: 0 }, uBoil: { value: 0 } };
-    this.fm = eelMat(true, this.U); this.sm = eelMat(false, this.U);
+    this.fm = eelMat(true, this.U); this.sm = eelMat(false, this.U); this.cm = capMat(this.U);
     this.group = new THREE.Group(); this.pieces = []; this.skewers = [];
   }
   look(d0, d1, tare = 0, wet = 0) { const U = this.U; U.uCook0.value = d0; U.uCook1.value = d1; U.uTare.value = tare; U.uWet.value = wet; }
   piece(u0, u1, k = 0, plump = .13) {
-    const nu = Math.max(8, Math.round((low ? 130 : 420) * (u1 - u0))), nv = low ? 20 : 48, p = new THREE.Group();
-    for (const f of [1, 0]) {
-      const g = sheet(u0, u1, nu, nv, !!f); bend(g, k, plump); g.translate(-((u0 + u1) / 2 - .5) * L, 0, 0);
-      const m = new THREE.Mesh(g, f ? this.fm : this.sm); m.castShadow = m.receiveShadow = !low; p.add(m);
+    const nu = Math.max(8, Math.round((low ? 130 : 440) * (u1 - u0))), nv = low ? 20 : 48, p = new THREE.Group();
+    const gs = [1, 0].map(f => { const g = sheet(u0, u1, nu, nv, !!f); bend(g, k, plump, true); return g; });
+    for (const [g, mt] of [[gs[0], this.fm], [gs[1], this.sm], [cap(gs[0], gs[1], true), this.cm], [cap(gs[0], gs[1], false), this.cm]]) {
+      g.translate(-((u0 + u1) / 2 - .5) * L, 0, 0); const m = new THREE.Mesh(g, mt); m.castShadow = m.receiveShadow = !low; p.add(m);
     }
     p.userData.len = (u1 - u0) * L; this.pieces.push(p); this.group.add(p);
     return p;
   }
-  clear() { for (const p of this.pieces) { p.children.forEach(m => m.geometry.dispose()); this.group.remove(p); } this.pieces = []; }
+  drop(p) { p.children.forEach(m => m.geometry.dispose()); p.parent?.remove(p); this.pieces = this.pieces.filter(q => q !== p); }
+  clear() { for (const p of this.pieces) { p.children.forEach(m => m.geometry.dispose()); p.parent?.remove(p); } this.pieces = []; }
   // さばく前の一尾
   whole() {
     const nu = low ? 60 : 120, nv = low ? 18 : 30;
@@ -176,7 +203,7 @@ export function board() {
 }
 export function counter() {
   X.dark.repeat.set(4, 4);
-  X.dark.anisotropy = 8; const m = mesh(new THREE.PlaneGeometry(26, 26), std({ map: X.dark, color: 0xa8644a, roughness: .55, envMapIntensity: .16 })); m.rotation.x = -Math.PI / 2; return m;
+  X.dark.anisotropy = 8; const m = mesh(new THREE.PlaneGeometry(26, 26), std({ map: X.dark, color: 0x74483a, roughness: .5, envMapIntensity: .16 })); m.rotation.x = -Math.PI / 2; return m;
 }
 export function contact(w, d, a = .75) {
   const n = 64, D = new Uint8Array(n * n * 4); for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { const e = v => sm(0, .3, .5 - Math.abs(v / (n - 1) - .5)); D[i + 3] = 255 * e(x) * e(y) * a; }
@@ -252,20 +279,31 @@ const rr = (w, h, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.m
 export function jubako() {
   const G = new THREE.Group(), W = 1.98, D = 2.36, lac = c => std({ color: c, roughness: .36, envMapIntensity: .1 });
   const ring = (w, d, hole, h, m, y) => { const s = rr(w, d, .16); s.holes.push(rr(hole[0], hole[1], .12)); const x = mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .018, bevelThickness: .018, bevelSegments: low ? 1 : 3, curveSegments: 6 }), m); x.rotation.x = -Math.PI / 2; x.position.y = y; return x; };
-  G.add(ring(W + .2, D + .2, [W + .05, D + .05], .62, lac(0x0b0808), -.55), ring(W + .06, D + .06, [W - .04, D - .04], .6, lac(0xa81408), -.5), ring(W + .215, D + .215, [W + .17, D + .17], .012, std({ color: 0xd8a53a, metalness: 1, roughness: .28 }), .0));
-  const base = box(W - .04, .3, D - .04, std({ color: 0xd6c8a8, roughness: .9 }), 0, -.225, 0); G.add(base);
-  // 米粒：細長く、片側がわずかにくぼみ、少し透ける。大半は寝ていて、ときどき立つ
-  const n = low ? 2700 : 7000, gr = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 5 : 8), gp = gr.attributes.position; gr.rotateZ(Math.PI / 2);
-  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i); gp.setXYZ(i, x, gp.getY(i) * (1 - .22 * x * x) + x * x * .3, gp.getZ(i) * (1 - .16 * x)); } gr.computeVertexNormals();
-  const rm = std({ roughness: .27, envMapIntensity: 1 });
-  rm.onBeforeCompile = h => { h.fragmentShader = h.fragmentShader.replace('#include <emissivemap_fragment>', 'float rimL=pow(1.-saturate(dot(normalize(vNormal),normalize(vViewPosition))),2.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.93,.82)*(.08+.17*rimL);'); };
-  const m = new THREE.InstancedMesh(gr, rm, n), o = new THREE.Object3D(), c = new THREE.Color(), k = low ? 1.28 : 1;
+  G.add(ring(W + .12, D + .12, [W - .02, D - .02], .7, lac(0x070606), -.55), ring(W + .06, D + .06, [W - .05, D - .05], .6, lac(0x9c1207), -.5), ring(W + .06, D + .06, [W + .02, D + .02], .1, lac(0x120504), -.55));
+  const base = box(W - .04, .3, D - .04, std({ color: 0xcfc6b4, roughness: .9 }), 0, -.225, 0); G.add(base);
+  // 炊きたての米：短くふっくらした粒が、起伏のある小さな塊になって重なる
+  const n = low ? 3200 : 9500, gr = new THREE.SphereGeometry(1, low ? 7 : 9, low ? 5 : 7), gp = gr.attributes.position; gr.rotateZ(Math.PI / 2);
+  for (let i = 0; i < gp.count; i++) { // 両端は丸く張り、背はゆるく反り、片端に胚芽の落ちたくぼみ
+    const x = gp.getX(i), f = Math.pow(Math.max(0, 1 - x * x), -.07) * (1 - x * .1);
+    gp.setXYZ(i, x, gp.getY(i) * Math.min(1.35, f) + x * x * .34, gp.getZ(i) * Math.min(1.35, f));
+  }
+  gr.computeVertexNormals();
+  const rm = low ? std({ roughness: .24, envMapIntensity: .9 }) : new THREE.MeshPhysicalMaterial({ envMap: ENV, envMapIntensity: .8, roughness: .5, clearcoat: .75, clearcoatRoughness: .12 });
+  rm.onBeforeCompile = h => { // 芯は白く、縁は水気で少し透けて灰みを帯びる
+    h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat fr=1.-saturate(dot(normal,normalize(vViewPosition)));diffuseColor.rgb*=mix(vec3(1.03),vec3(.95,.95,.94),smoothstep(.3,.95,fr));\nnormal=normalize(normal+normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.75);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.30,.275,.245);');
+  };
+  const m = new THREE.InstancedMesh(gr, rm, n), o = new THREE.Object3D(), c = new THREE.Color(), k = low ? 1.12 : 1;
+  const pile = (x, z) => T.fbm(x * 3.1 + 9, z * 3.1 + 9, 2) * .19 + Math.pow(T.noise(x * 7 + 4, z * 7 + 60), 1.4) * .1 - .05;
   for (let i = 0; i < n; i++) {
-    const x = (Math.random() - .5) * (W - .1), z = (Math.random() - .5) * (D - .1), up = Math.random() < .07 ? .9 : .28;
-    o.position.set(x, -.05 + T.noise(x * 3 + 9, z * 3 + 9) * .07 - Math.random() * .035, z); o.rotation.set((Math.random() - .5) * 2, Math.random() * 6.3, (Math.random() * 2 - 1) * up);
-    const l = .031 + Math.random() * .008; o.scale.set(l * k, .0145 * k, .0155 * k); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
-    // 鰻の下からタレがにじむ。粒ごとに染まり方が違う
-    const q = sm(.44, .76, T.fbm(x * 2.1 + 20, z * 2.1 + 7, 3) + (Math.random() - .5) * .2) * .9; m.setColorAt(i, c.setRGB(1 - q * .32, .965 - q * .62, .89 - q * .82));
+    const x = (Math.random() - .5) * (W - .13), z = (Math.random() - .5) * (D - .13), deep = Math.random() ** 1.6, e = .04;
+    const y = pile(x, z), sx = (pile(x + e, z) - pile(x - e, z)) / (2 * e), sz = (pile(x, z + e) - pile(x, z - e)) / (2 * e);
+    // 塊の斜面に沿って寝かせ、向きはばらばらに
+    o.position.set(x, -.06 + y - deep * .08, z); o.rotation.set(Math.atan(sz) + (Math.random() - .5) * 1.1, Math.random() * 6.3, -Math.atan(sx) + (Math.random() - .5) * 1.05);
+    const l = .041 + Math.random() * .012, t = .0146 + Math.random() * .0028; o.scale.set(l * k, t * k, t * 1.08 * k); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    const v = (Math.random() < .3 ? .70 : .80) + Math.random() * .08 - deep * .14; // 透けた粒と白い粒が混ざる。下の粒ほど陰に沈む
+    const q = sm(.6, .74, T.fbm(x * 3.4 + 20, z * 3.4 + 7, 3) + (Math.random() - .5) * .1) * (.45 + deep * .5); // タレは隙間へ流れ、下の粒ほど濃い
+    m.setColorAt(i, c.setRGB(v * (1 - q * .18), v * (.985 - q * .48), v * (.94 - q * .80)));
   }
   m.receiveShadow = !low; m.frustumCulled = false; G.add(m); return G;
 }
@@ -274,14 +312,92 @@ export function sansho(n = 90) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, r = Math.sqrt(Math.random()) * .3; o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r * 1.2); o.rotation.set(a, r * 9, 0); o.scale.setScalar(.6 + Math.random()); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
   return m;
 }
-// 添えもの：たくあんと肝吸い
+// 木の芽
+export function kinome() {
+  const G = new THREE.Group(), st = std({ color: 0x5d8a2c, roughness: .5 }), lf = std({ color: 0x2f6e1a, roughness: .5, side: THREE.DoubleSide, emissive: 0x0c2205 });
+  const s = mesh(new THREE.CylinderGeometry(.006, .01, .42, 6), st); s.rotation.z = Math.PI / 2; G.add(s);
+  const leaf = (x, z, a, k) => { const g = new THREE.SphereGeometry(1, 10, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + p.getX(i) ** 2 * 3 + Math.abs(p.getZ(i)) * 2); g.computeVertexNormals(); const m = mesh(g, lf); m.scale.set(.062 * k, .006, .034 * k); m.position.set(x, .012, z); m.rotation.y = a; G.add(m); };
+  for (let i = 0; i < 4; i++) for (const q of [-1, 1]) leaf(-.08 + i * .085, q * .055, -q * .95, 1 - i * .12); leaf(.27, 0, 0, .8);
+  return G;
+}
+// 黒塗りに金の箸。先が原点、+x 方向へ伸びる
+export function chopstick() {
+  const G = new THREE.Group(), a = mesh(new THREE.CylinderGeometry(.042, .02, 1.05, 14), std({ color: 0x0d0c0d, roughness: .42 })), b = mesh(new THREE.CylinderGeometry(.056, .043, 1.9, 4), std({ color: 0xc08a45, metalness: .75, roughness: .42 })), t = mesh(new THREE.SphereGeometry(.02, 10, 8), a.material);
+  a.rotation.z = b.rotation.z = -Math.PI / 2; a.position.x = .525; b.position.x = 2; G.add(a, b, t); return G;
+}
+// 葉：ぎざぎざの縁と葉脈をもつ一枚（三つ葉・大葉で共用）
+function leafMesh(len, wid, teeth, depth, base, light, ruffle, droop = .12) {
+  const n = low ? 26 : 54, m = 8, P = [], C = [], ix = [];
+  for (let i = 0; i <= n; i++) for (let j = -m; j <= m; j++) {
+    const t = i / n, q = j / m, a = Math.abs(q), saw = teeth * t - Math.floor(teeth * t);
+    const w = wid * Math.pow(Math.sin(Math.PI * Math.pow(t, .72)), .85) * (1 + depth * (saw - .5) * 2 * a ** 4), x = t * len + a * a * w * .25;
+    P.push(x, Math.sin(t * 9 + q * 3) * ruffle * a + a * a * w * .22 - t * t * len * droop, q * w);
+    const vein = Math.max(Math.exp(-((a / .07) ** 2)), .7 * Math.exp(-((((t * 7 - a * 1.5) - Math.round(t * 7 - a * 1.5)) / .1) ** 2))), k = .75 + T.noise(t * 14, q * 6 + 20) * .5;
+    for (let c = 0; c < 3; c++) C.push((base[c] + (light[c] - base[c]) * vein * .6) * k);
+    if (i < n && j < m) { const p = i * (2 * m + 1) + j + m, b = p + 2 * m + 1; ix.push(p, p + 1, b, p + 1, b + 1, b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(ix); g.computeVertexNormals();
+  return mesh(g, std({ vertexColors: true, roughness: .38, side: THREE.DoubleSide }));
+}
+// 肝：太さの変わる管を曲線に沿わせ、ひだと筋をつける
+function organ(pts, radii, frill, tint) {
+  const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), nu = low ? 26 : 60, nv = low ? 12 : 22, P = [], C = [], ix = [], fr = cv.computeFrenetFrames(nu), v = new THREE.Vector3();
+  for (let i = 0; i <= nu; i++) {
+    const t = i / nu, c = cv.getPointAt(t), k = t * (radii.length - 1), a = Math.min(radii.length - 2, Math.floor(k)), r0 = (radii[a] + (radii[a + 1] - radii[a]) * sm(0, 1, k - a)) * Math.sqrt(Math.min(1, Math.min(t, 1 - t) * 14));
+    for (let j = 0; j <= nv; j++) {
+      const q = j / nv * Math.PI * 2, w = T.noise(t * 5 + 5, Math.cos(q) * 1.6 + 9) - .5, z = T.noise(t * 17 + Math.sin(q) * 2.2, Math.sin(q) * 3 + Math.cos(q) * 2.6 + 30) - .5, r1 = r0 * (1 + w * .4 + z * frill);
+      v.copy(c).addScaledVector(fr.normals[i], Math.cos(q) * r1).addScaledVector(fr.binormals[i], Math.sin(q) * r1); P.push(v.x, v.y, v.z);
+      const e = .85 + w * .5 + z * .35, red = sm(.1, .5, w + z * .5) * .25; C.push(tint[0] * e, tint[1] * (e - red), tint[2] * (e - red));
+      if (i < nu && j < nv) { const p = i * (nv + 1) + j, b = p + nv + 1; ix.push(p, p + 1, b, p + 1, b + 1, b); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(ix); g.computeVertexNormals();
+  return mesh(g, low ? std({ vertexColors: true, roughness: .28, side: THREE.DoubleSide }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, envMap: ENV, envMapIntensity: .7, roughness: .5, clearcoat: .8, clearcoatRoughness: .15 }));
+}
+// 肝吸い：黒縁に朱塗りの椀、澄んだだし、肝、三つ葉
+function kimosui() {
+  const G = new THREE.Group(), v = a => a.map(p => new THREE.Vector2(...p)), seg = low ? 36 : 72;
+  const outer = mesh(new THREE.LatheGeometry(v([[0, .03], [.25, .03], [.27, 0], [.3, 0], [.29, .07], [.42, .13], [.55, .27], [.62, .44], [.645, .56], [.64, .575], [.625, .57]]), seg), std({ color: 0x1b0c07, roughness: .22, envMapIntensity: .3 }));
+  const inner = mesh(new THREE.LatheGeometry(v([[.625, .57], [.6, .44], [.53, .29], [.4, .17], [.2, .115], [0, .105]]), seg), std({ color: 0xd22a0a, roughness: .22, envMapIntensity: .25, side: THREE.DoubleSide, emissive: 0x2a0500 })); G.add(outer, inner);
+  const y = .43, water = new THREE.Mesh(new THREE.CircleGeometry(.598, seg), std({ color: 0xe8a85a, roughness: .02, envMapIntensity: 2.2, transparent: true, opacity: .15, depthWrite: false })); water.rotation.x = -Math.PI / 2; water.position.y = y; water.renderOrder = 3; G.add(water);
+  // 椀の肌に吸いつく汁の縁
+  const men = new THREE.Mesh(new THREE.TorusGeometry(.594, .006, 6, seg), std({ color: 0xffb58a, roughness: .05, transparent: true, opacity: .5 })); men.rotation.x = Math.PI / 2; men.position.y = y; G.add(men);
+  const pale = [.86, .60, .51];
+  G.add(organ([[-.3, .37, .1], [-.16, .41, .05], [.0, .42, -.04], [.12, .4, -.12]], [.055, .07, .075, .06], .1, pale),
+    organ([[-.02, .4, -.12], [.1, .42, -.17], [.2, .4, -.12], [.22, .36, -.02]], [.05, .085, .08, .045], .12, [.74, .47, .39]),
+    organ([[-.3, .36, .1], [-.33, .37, .17], [-.26, .39, .23], [-.21, .37, .31], [-.13, .38, .36]], [.05, .035, .042, .03, .026], .9, [.78, .46, .38]),
+    organ([[-.2, .34, .12], [-.06, .36, .06], [.06, .36, .02]], [.03, .045, .03], .3, [.90, .74, .56]));
+  const g1 = [.045, .17, .018], g2 = [.22, .42, .10];
+  for (const [x, z, a, k] of [[-.02, -.3, .5, .85], [.2, .17, -.35, 1.1]]) { // 三枚ひと組で浮かぶ
+    const S = new THREE.Group(); for (const q of [0, 1.45, -1.45]) { const l = leafMesh(.27, .1, 9, .22, g1, g2, .006, -.03); l.rotation.y = q; S.add(l); }
+    const st = organ([[0, 0, 0], [-.12, -.01, .03], [-.26, -.04, .02]], [.008, .008, .007], 0, [.42, .55, .2]); S.add(st); S.position.set(x, y + .02, z); S.rotation.y = a; S.scale.setScalar(k); G.add(S);
+  }
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, q = .2 + (i * .37 % 1) * .34, d = new THREE.Mesh(new THREE.SphereGeometry(.004 + (i % 4) * .0025, 8, 6), std({ color: 0xffd9a0, roughness: .03, transparent: true, opacity: .55 })); d.scale.y = .3; d.position.set(Math.cos(a) * q, y + .002, Math.sin(a) * q); G.add(d); }
+  return G;
+}
+// たくあん：厚めの輪切り。芯から放射状に走る繊維、しんなり波打つ皮の縁、中まで光が通る黄色
+function takuan(seed) {
+  const nr = low ? 9 : 16, na = low ? 40 : 84, R = .2, H = .052, P = [], UV = [], ix = [];
+  for (const side of [1, -1]) for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) {
+    const a = j / na * Math.PI * 2, t = i / nr, rim = 1 + (T.fbm(Math.cos(a) * 1.6 + seed * 7, Math.sin(a) * 1.6 + 5, 2) - .37) * .28 + (T.noise(a * 9 + seed, 3) - .5) * .025, q = Math.sin(t * Math.PI / 2 * 1.0), edge = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - .72) / .28) ** 2));
+    const x = Math.cos(a) * R * q * rim, z = Math.sin(a) * R * q * rim, ray = (T.noise(a * 12 + seed * 3, t * 2) - .5) * .004 * sm(.1, .5, t);
+    P.push(x, side * (H / 2 * (.35 + .65 * edge) - (t === 1 ? H * .175 : 0) + ray) + (x * x - z * z) * .28 * Math.sin(seed * 3), z); UV.push(.5 + Math.cos(a) * q * .5, .5 + Math.sin(a) * q * .5);
+    if (i < nr && j < na) { const p = (side < 0 ? (nr + 1) * (na + 1) : 0) + i * (na + 1) + j, b = p + na + 1; side > 0 ? ix.push(p, p + 1, b, p + 1, b + 1, b) : ix.push(p, b, p + 1, p + 1, b, b + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(ix); g.computeVertexNormals();
+  const o = { map: X.takuan, envMap: ENV, envMapIntensity: .6, emissive: 0xffffff, emissiveMap: X.takuan, emissiveIntensity: .2, side: THREE.DoubleSide };
+  return mesh(g, low ? new THREE.MeshStandardMaterial({ ...o, roughness: .26 }) : new THREE.MeshPhysicalMaterial({ ...o, roughness: .5, clearcoat: .85, clearcoatRoughness: .14 }));
+}
+function pickles() {
+  const G = new THREE.Group(), g = new THREE.BoxGeometry(1.02, .035, .62, 40, 2, 26), p = g.attributes.position; // 黒い焼き締めの長皿
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), n = T.fbm(x * 5 + 9, z * 5 + 4, 3); p.setXYZ(i, x * (1 + (T.noise(z * 14 + 5, 2) - .5) * .05), p.getY(i) + (n - .45) * .045 + (x * x * .16 + z * z * .22), z * (1 + (T.noise(x * 12 + 8, 7) - .5) * .07)); }
+  g.computeVertexNormals(); const d = mesh(g, std({ color: 0x2b2a2b, roughness: .4, envMapIntensity: .5 })); d.position.y = .03; G.add(d);
+  for (const [a, x] of [[.62, -.36], [-.45, -.4]]) { const l = leafMesh(.36, .15, 13, .16, [.05, .16, .02], [.2, .36, .08], .022, -.1); l.rotation.y = Math.PI + a; l.position.set(x + .09, .1, -.1 + a * .14); G.add(l); }
+  for (let i = 0; i < 5; i++) { const t = takuan(i + 1); t.position.set(-.17 + i * .115, .125 + i * .004, .03 - i * .012); t.rotation.set(.1, i * 1.3, 0); const h = new THREE.Group(); h.add(t); t.position.set(0, 0, 0); h.position.set(-.2 + i * .118, .135, .04 - i * .012); h.rotation.set(.12, 0, .5); G.add(h); }
+  return G;
+}
 export function sides() {
-  const G = new THREE.Group(), por = std({ color: 0xe9ecea, roughness: .18 }), v = a => a.map(p => new THREE.Vector2(...p));
-  const dish = mesh(new THREE.LatheGeometry(v([[0, 0], [.3, 0], [.46, .1], [.47, .11], [.3, .03], [0, .03]]), 32), por); dish.position.set(1.75, -.56, .75); G.add(dish);
-  for (let i = 0; i < 4; i++) { const t = mesh(new THREE.CylinderGeometry(.17, .17, .04, 20), std({ color: 0xffd23a, map: X.ash2, roughness: .3 })); t.position.set(1.62 + i * .085, -.44 + i * .012, .75 + (i % 2) * .03); t.rotation.z = .55; G.add(t); }
-  const bowl = mesh(new THREE.LatheGeometry(v([[0, .02], [.26, 0], [.26, .06], [.5, .3], [.53, .5], [.5, .5], [.44, .3], [0, .16]]), 36), std({ color: 0x120a09, roughness: .1 })); bowl.position.set(1.85, -.57, -.55); G.add(bowl);
-  const soup = mesh(new THREE.CircleGeometry(.48, 32), std({ color: 0x3b2207, roughness: .04, envMapIntensity: .16, transparent: true, opacity: .62 })); soup.rotation.x = -Math.PI / 2; soup.position.set(1.85, -.16, -.55); G.add(soup);
-  for (let i = 0; i < 3; i++) { const t = mesh(new THREE.TorusGeometry(.07, .014, 6, 16, 4), std({ color: 0x5f9436, roughness: .5 })); t.rotation.x = 1.5; t.position.set(1.8 + i * .1, -.15, -.62 + i * .09); G.add(t); }
+  const G = new THREE.Group(), k = kimosui(), p = pickles(); k.position.set(1.86, -.57, -.7); k.rotation.y = -.35; p.position.set(1.74, -.565, .3); p.rotation.y = -.12; G.add(k, p);
   return G;
 }
 // 写り込み用の環境：奥の大きな柔らかい光が、タレの照りをつくる

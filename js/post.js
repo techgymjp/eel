@@ -16,10 +16,12 @@ export function createPost(r, cam) {
 uniform vec2 k;
 vec3 pos(vec2 u){return vec3((u*2.-1.)*k,1.)*dist(u);}
 void main(){
-  vec3 p=pos(vUv),n=normalize(cross(dFdx(p),dFdy(p)));if(n.z>0.)n=-n;
+  vec2 ex=vec2(dFdx(vUv.x),0.),ey=vec2(0.,dFdy(vUv.y));
+  // 輪郭をまたがない側の差分から面の向きを求める（粒の縁に黒い線を出さない）
+  vec3 p=pos(vUv),l0=p-pos(vUv-ex),l1=pos(vUv+ex)-p,m0=p-pos(vUv-ey),m1=pos(vUv+ey)-p,n=normalize(cross(abs(l0.z)<abs(l1.z)?l0:l1,abs(m0.z)<abs(m1.z)?m0:m1));if(n.z>0.)n=-n;
   float a=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283,o=0.;
   for(int i=0;i<14;i++){float f=(float(i)+.5)/14.;a+=2.4;vec2 d=vec2(cos(a),sin(a))*f*.34/(p.z*k)*.5;vec3 v=pos(vUv+d)-p;float l=dot(v,v);o+=max(0.,dot(v,n)-.012*p.z*.2)/(l+.004)*step(l,.16)*sqrt(l);}
-  gl_FragColor=vec4(vec3(clamp(1.-o/14.*1.5,0.,1.)),1.);}`);
+  gl_FragColor=vec4(vec3(clamp(1.-o/14.*1.2,0.,1.)),1.);}`);
   const mBlur = mat({ t: { value: null }, d: { value: new THREE.Vector2() }, cut: { value: 0 } }, `
 uniform sampler2D t;uniform vec2 d;uniform float cut;
 void main(){vec3 c=vec3(0.);float w=0.;for(int i=-6;i<=6;i++){float g=exp(-float(i*i)/14.);vec3 s=min(texture2D(t,vUv+d*float(i)).rgb,vec3(12.));c+=max(s-cut,0.)*g;w+=g;}gl_FragColor=vec4(c/w,1.);}`);
