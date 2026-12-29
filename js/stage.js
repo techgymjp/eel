@@ -1,6 +1,7 @@
 // 描画まわり：レンダラー、カメラ、粒子、アニメーション、入力
 import * as THREE from '../vendor/three.module.min.js';
 import { environment } from './models.js';
+import { createPost } from './post.js';
 
 export function createStage(canvas, low) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
@@ -15,6 +16,7 @@ export function createStage(canvas, low) {
   scene.add(new THREE.HemisphereLight(0xffe2c0, 0x4a2a18, .5));
   const fill = new THREE.DirectionalLight(0xffd2a0, .9); fill.position.set(2, 4, 5); scene.add(fill);
   const root = new THREE.Group(); scene.add(root);
+  let post = low ? null : createPost(r, cam), dof = 0, dofGoal = 0;
 
   // 粒子は通常合成（煙・湯気・脂）と加算合成（火の粉・炎）の 2 回の描画だけで済ませる
   const N = low ? 44 : 130;
@@ -23,7 +25,7 @@ export function createStage(canvas, low) {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('c', new THREE.BufferAttribute(new Float32Array(N * 4), 4)); g.setAttribute('z', new THREE.BufferAttribute(new Float32Array(N), 1));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending, uniforms: { h: { value: 1 } },
       vertexShader: 'attribute vec4 c;attribute float z;uniform float h;varying vec4 v;void main(){v=c;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(z*h/-p.z,420.);}',
-      fragmentShader: 'varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=1.-smoothstep(0.,1.,d);gl_FragColor=vec4(v.rgb,v.a*a*a);if(gl_FragColor.a<.004)discard;}' });
+      fragmentShader: `varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=1.-smoothstep(0.,1.,d);gl_FragColor=vec4(${low ? 'v.rgb' : 'pow(v.rgb,vec3(2.2))'},v.a*a*a);if(gl_FragColor.a<.004)discard;}` });
     const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 9; scene.add(p); return { p, list: [] };
   });
   const emit = (add, x, y, z, o) => { const l = pts[add ? 1 : 0].list; if (l.length >= N) l.shift(); l.push({ x, y, z, vx: 0, vy: .5, vz: 0, g: 0, s: .4, grow: .4, a: .2, life: 1.5, t: 0, c: [1, 1, 1], ...o }); };
@@ -62,7 +64,7 @@ export function createStage(canvas, low) {
     scene.fog.near = d + 3; scene.fog.far = d + 15;
     if (snap) { cam.position.copy(goal.p); look.copy(goal.t); }
   }
-  function size() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; r.setPixelRatio(pr); r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); pts.forEach(p => { p.p.material.uniforms.h.value = H * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); }); fit(!view); }
+  function size() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; r.setPixelRatio(pr); r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); post?.size(); pts.forEach(p => { p.p.material.uniforms.h.value = H * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); }); fit(!view); }
   new ResizeObserver(size).observe(canvas); size();
 
   // 動きはすべてこのループの時間で進むので、裏に回っても飛ばない
@@ -73,24 +75,25 @@ export function createStage(canvas, low) {
     const raw = now - last; last = now; if (raw > 500) return;
     const dt = Math.min(.05, raw / 1000);
     // 重い端末では解像度を自動で下げる
-    frames++; slow += raw; if (frames === 45) { if (slow / 45 > (low ? 22 : 28) && pr > .75) { pr = Math.max(.75, pr * .85); size(); } frames = slow = 0; }
+    frames++; slow += raw; if (frames === 45) { if (slow / 45 > (low ? 22 : 28) && pr > .75) { pr = Math.max(.75, pr * .85); if (post && pr < 1) { post = null; r.setRenderTarget(null); pr = 1; } size(); } frames = slow = 0; }
     advance(dt); draw();
   }
   function advance(dt) {
     clock += dt;
     for (const t of tweens.slice()) { t.t += dt; const k = Math.min(1, t.t / t.sec); t.fn(t.ease(k)); if (k === 1) { tweens = tweens.filter(x => x !== t); t.ok(); } }
     update?.(dt, clock); particles(dt);
-    const q = 1 - Math.exp(-dt * 4); look.lerp(goal.t, q); cam.position.lerp(goal.p, q);
+    const q = 1 - Math.exp(-dt * 4); look.lerp(goal.t, q); cam.position.lerp(goal.p, q); dof += (dofGoal - dof) * q * .5;
   }
   function draw() {
     if (sway) { v.copy(cam.position); const a = Math.sin(clock * .25) * sway, x = v.x - look.x, z = v.z - look.z; cam.position.set(look.x + x * Math.cos(a) + z * Math.sin(a), v.y, look.z + z * Math.cos(a) - x * Math.sin(a)); }
-    cam.lookAt(look); r.render(scene, cam); if (sway) cam.position.copy(v);
+    cam.lookAt(look);
+    if (post) post.render(scene, cam.position.distanceTo(look), dof); else r.render(scene, cam); if (sway) cam.position.copy(v);
   }
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0)), hit = new THREE.Vector3(), m2 = new THREE.Vector2();
   function ground(e, y) { const b = canvas.getBoundingClientRect(); m2.set((e.clientX - b.left) / W * 2 - 1, 1 - (e.clientY - b.top) / H * 2); ray.setFromCamera(m2, cam); plane.constant = -y; return ray.ray.intersectPlane(plane, hit) ? hit : null; }
   return {
     r, scene, cam, root, fx, tween, ground, portrait,
-    view(f) { const first = !view; view = f; fit(first); }, onUpdate(f) { update = f; }, setSway(s) { sway = s; },
+    view(f) { const first = !view; view = f; fit(first); }, onUpdate(f) { update = f; }, setSway(s) { sway = s; dofGoal = s ? 1 : .35; },
     advance, draw, start() { requestAnimationFrame(t => { last = t; frame(t); }); },
     reset() { tweens = []; update = null; fx.clear(); root.traverse(o => { if (o.isMesh && !o.userData.keep) o.geometry.dispose(); }); root.clear(); },
   };

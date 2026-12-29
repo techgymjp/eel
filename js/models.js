@@ -6,17 +6,17 @@ export const L = 3; // 鰻の身の長さ
 let low = false, ENV = null; const X = {};
 export const TEX = X;
 export const texJobs = [
-  () => { X.flesh = T.surface(T.fleshHeight, low ? 640 : 1280, low ? 224 : 448, 5); },
+  () => { X.flesh = T.surface(T.fleshHeight, low ? 768 : 1792, low ? 256 : 608, low ? 4.5 : 3.6); },
   () => { X.skin = T.surface(T.skinHeight, low ? 512 : 1024, low ? 192 : 384, 4); },
-  () => { X.board = T.wood(low ? 256 : 512, [172, 120, 70], [226, 184, 128], 5); },
-  () => { X.dark = T.wood(low ? 256 : 512, [30, 15, 9], [74, 40, 22], 7); },
-  () => { X.ash = T.ash(128); },
+  () => { X.board = T.wood(low ? 384 : 1024, [172, 120, 70], [226, 184, 128], 5); },
+  () => { X.dark = T.wood(low ? 384 : 1024, [26, 13, 8], [84, 46, 26], 9); },
+  () => { X.ash = T.ash(128); X.ash2 = T.pickle(128); },
 ];
 export const setLow = v => { low = v; };
 
 const sm = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 // 頭側は太く、尾へ向かって細くなる
-export const width = u => .5 * (.8 + .2 * sm(0, .12, u)) * (1 - .56 * sm(.5, 1, u) - .06 * u);
+export const width = u => .5 * (.8 + .2 * sm(0, .12, u)) * (1 - .56 * sm(.5, 1, u) - .06 * u) * (1 - .45 * sm(.93, 1, u));
 
 // 断面は円弧。k=1 で筒（活鰻）、k→0 で平ら（開いた身）、k<0 で縁が下がる（焼けて反った身）
 function shape(u, s, k, flesh, plump, end, o) { // end: 切り口までの距離（0〜1）。切り口に向かって丸く落ちる
@@ -47,49 +47,55 @@ export function bend(g, k, plump) {
 }
 
 const COMMON = `
-uniform sampler2D uData; uniform float uCook,uTare,uWet,uStyle,uGlow;
+uniform sampler2D uData; uniform float uCook,uTare,uWet,uStyle,uGlow,uTime,uBoil;
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 float gWet=0.;`;
 const FLESH = `
 vec4 D=texture2D(uData,vNormalMapUv); float av=abs(vNormalMapUv.y*2.-1.);
-float loc=uCook*(1.+(D.g-.5)*.5+(D.r-.5)*.34+smoothstep(.72,1.,av)*.2);
-vec3 col=lin(mix(vec3(.93,.76,.70),vec3(.98,.88,.82),D.r));
-col=mix(col,lin(vec3(.98,.92,.80)),smoothstep(6.,34.,loc));
-col=mix(col,lin(vec3(.93,.70,.36)),smoothstep(38.,66.,loc));
-col=mix(col,lin(vec3(.74,.40,.13)),smoothstep(62.,92.,loc));
-col=mix(col,lin(vec3(.38,.16,.06)),smoothstep(92.,118.,loc));
+float loc=uCook*(1.+(D.g-.5)*.26+(D.r-.6)*.30+smoothstep(.8,1.,av)*.14);
+vec3 col=lin(mix(vec3(.86,.62,.56),vec3(.97,.86,.80),smoothstep(.25,.75,D.r)));
+col=mix(col,lin(mix(vec3(.90,.80,.64),vec3(.985,.945,.86),D.r)),smoothstep(5.,32.,loc));
+col=mix(col,lin(vec3(.95,.76,.44)),smoothstep(36.,64.,loc)*.85);
+col=mix(col,lin(vec3(.76,.43,.15)),smoothstep(62.,94.,loc));
+col=mix(col,lin(vec3(.40,.17,.06)),smoothstep(94.,120.,loc));
 float g=clamp(uTare/3.,0.,1.);
-float spot=smoothstep(.42,.78,D.g*.62+D.b*.2+D.r*.28);
-vec3 amber=mix(vec3(.44,.105,.010),vec3(.115,.022,.003),clamp(spot*.8+smoothstep(.62,1.,av)*.45,0.,1.));
-col*=mix(vec3(1.),vec3(.86,.50,.20),pow(g,.5));
-col=mix(col,amber*mix(1.3,.7,smoothstep(58.,112.,loc)),g*.86);
-col*=mix(1.,.55+.6*D.r,.45);
-float ch=smoothstep(98.,132.,loc+D.b*30.*smoothstep(50.,85.,uCook));
-col=mix(col,vec3(.018,.009,.005),ch*.86);
-diffuseColor.rgb=col; gWet=max(g*(.72+.28*D.g),uWet)*(1.-ch*.45);`;
+// タレ：薄いと琥珀色に透け、溝に溜まると濃い赤褐色になる
+float pool=clamp((.62-D.r)*1.7+(D.g-.5)*.5+.28,0.,1.);
+col*=mix(vec3(1.),exp(-vec3(.55,1.30,2.7)*(.5+pool*1.25)),pow(g,.4));
+col=mix(col,mix(vec3(.25,.074,.013),vec3(.050,.012,.003),pool)*mix(1.25,.75,smoothstep(58.,112.,loc)),g*.74);
+float ch=smoothstep(.43,.80,D.a+(D.b-.5)*.18+(D.r-.6)*.22+(uCook-77.)*.0105)*smoothstep(42.,76.,uCook);
+ch=max(ch,smoothstep(112.,134.,loc));
+col=mix(col,mix(col*.32,vec3(.012,.007,.005),ch),ch*.92);
+diffuseColor.rgb=col; gWet=max(g*(.78+.22*pool),uWet)*(1.-ch*.55);
+#ifdef USE_CLEARCOAT
+// 炭火の上でふつふつと沸くタレと脂
+float bub=smoothstep(.80,.95,texture2D(uData,vNormalMapUv*vec2(5.,5.)+vec2(uTime*.05,-uTime*.037)).b)*uBoil*gWet; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.34,.09),bub*.55);
+#endif`;
 const SKIN = `
 vec4 D=texture2D(uData,vNormalMapUv); float av=abs(vNormalMapUv.y*2.-1.);
 float back=mix(smoothstep(.42,.72,av+(D.g-.5)*.2),1.-smoothstep(.34,.66,av+(D.g-.5)*.2),uStyle);
 float loc=uCook*(1.+(D.g-.5)*.5+(D.r-.5)*.5);
-vec3 raw=mix(lin(vec3(.90,.89,.83)),lin(vec3(.20,.23,.20)),back);
+float rim=back*(1.-back)*4.;
+vec3 raw=mix(lin(vec3(.92,.90,.84)),lin(vec3(.15,.17,.13))*(.7+.7*D.g),back)+lin(vec3(.50,.46,.22))*rim*.35;
 vec3 done=mix(lin(vec3(.80,.60,.36)),lin(vec3(.27,.22,.17)),back);
 vec3 col=mix(raw,done,smoothstep(8.,60.,loc));
 col=mix(col,lin(vec3(.62,.36,.13)),smoothstep(.55,.95,D.r)*smoothstep(35.,80.,loc)*.75);
 float g=clamp(uTare/3.,0.,1.);
 col*=mix(vec3(1.),vec3(.8,.42,.17),pow(g,.5));
 col=mix(col,mix(vec3(.07,.017,.004),vec3(.34,.10,.018),D.r),g*.72);
-float ch=smoothstep(96.,128.,loc+D.b*30.*smoothstep(50.,85.,uCook));
-col=mix(col,vec3(.014,.009,.006),ch*.88);
+float ch=max(smoothstep(.50,.82,D.a+(uCook-75.)*.011)*smoothstep(42.,76.,uCook),smoothstep(112.,134.,loc));
+col=mix(col,mix(col*.3,vec3(.012,.008,.006),ch),ch*.9);
 diffuseColor.rgb=col; gWet=max(max(g*.85,uWet),(1.-smoothstep(0.,40.,uCook))*.75)*(1.-ch*.4);`;
 function eelMat(flesh, U) {
-  const o = { normalMap: X[flesh ? 'flesh' : 'skin'].normal, normalScale: new THREE.Vector2(flesh ? .42 : .7, flesh ? .42 : .7), roughness: .5, envMap: ENV, envMapIntensity: .95 };
-  const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 1, clearcoatRoughness: .16 });
+  const o = { normalMap: X[flesh ? 'flesh' : 'skin'].normal, normalScale: new THREE.Vector2(flesh ? .75 : .8, flesh ? .75 : .8), roughness: .5, envMap: ENV, envMapIntensity: .95 };
+  const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 1, clearcoatRoughness: .13, clearcoatNormalMap: o.normalMap, clearcoatNormalScale: new THREE.Vector2(.2, .2) });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uData: { value: X[flesh ? 'flesh' : 'skin'].data }, uCook: flesh ? U.uCook0 : U.uCook1 });
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + COMMON)
       .replace('#include <color_fragment>', flesh ? FLESH : SKIN)
       // 脂とタレで濡れるほど鋭く光る
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.46,.6,smoothstep(0.,60.,uCook)),${low ? '.24' : '.42'}+D.b*.12,gWet);`)
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', `mapN.xy*=normalScale*${flesh ? 'mix(.55,1.,smoothstep(5.,50.,uCook))' : 'mix(.1,1.,smoothstep(5.,50.,uCook))'};`))
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.22,.03)*uGlow*(.25+.75*D.g);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat=clamp(gWet*.95,0.,1.);\n#endif');
   };
@@ -98,7 +104,7 @@ function eelMat(flesh, U) {
 }
 export class Eel {
   constructor(style) {
-    this.U = { uCook0: { value: 0 }, uCook1: { value: 0 }, uTare: { value: 0 }, uWet: { value: 0 }, uStyle: { value: style === 'kansai' ? 1 : 0 }, uGlow: { value: 0 } };
+    this.U = { uCook0: { value: 0 }, uCook1: { value: 0 }, uTare: { value: 0 }, uWet: { value: 0 }, uStyle: { value: style === 'kansai' ? 1 : 0 }, uGlow: { value: 0 }, uTime: { value: 0 }, uBoil: { value: 0 } };
     this.fm = eelMat(true, this.U); this.sm = eelMat(false, this.U);
     this.group = new THREE.Group(); this.pieces = []; this.skewers = [];
   }
@@ -117,15 +123,8 @@ export class Eel {
   whole() {
     const nu = low ? 60 : 120, nv = low ? 18 : 30;
     this.body = [1, 0].map(f => { const g = sheet(0, 1, nu, nv, !!f); const m = new THREE.Mesh(g, f ? this.fm : this.sm); m.castShadow = m.receiveShadow = !low; this.group.add(m); return m; });
-    const head = this.head = new THREE.Group(), hm = std({ color: 0x343a32, roughness: .28 });
-    const s = mesh(new THREE.SphereGeometry(1, 24, 16), hm); s.scale.set(.3, .125, .135); s.position.set(-.13, .13, 0);
-    const snout = mesh(new THREE.SphereGeometry(1, 20, 12), hm); snout.scale.set(.16, .07, .09); snout.position.set(-.34, .1, 0);
-    head.add(s, snout);
-    for (const z of [-1, 1]) {
-      const e = mesh(new THREE.SphereGeometry(.022, 10, 8), std({ color: 0x080808, roughness: .05 })); e.position.set(-.31, .15, z * .068); head.add(e);
-      const fin = mesh(new THREE.SphereGeometry(1, 12, 8), std({ color: 0x4a5046, roughness: .4 })); fin.scale.set(.1, .012, .05); fin.position.set(.1, .1, z * .17); fin.rotation.y = z * -.5; head.add(fin);
-    }
-    head.position.x = -L / 2; this.group.add(head);
+    this.head = head(); const head_ = this.head;
+    head_.position.x = -L / 2; this.group.add(head_);
     this.open(-1);
   }
   open(p) { // p: 包丁の位置。通り過ぎたところから身が開く
@@ -135,6 +134,29 @@ export class Eel {
 }
 
 // scene.environment だと材質ごとの反射量が効かないので、envMap を直接渡す
+// 頭は胴と同じ太さから細くすぼまる一続きの面。口の合わせ目、鰓、金色の目
+function head() {
+  const G = new THREE.Group(), nu = low ? 22 : 44, nv = low ? 20 : 36, P = [], C = [], ix = [], c = new THREE.Color(), r0 = width(0) / Math.PI;
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const t = i / nu, a = j / nv * Math.PI * 2, x = .1 - t * .6, tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - .82) / .18) ** 2));
+    const w = r0 * (1.0 + .1 * Math.sin(Math.min(1, t * 1.8) * Math.PI) - .52 * sm(.3, 1, t)) * tip, h = r0 * (1.0 + .07 * Math.sin(Math.min(1, t * 2) * Math.PI) - .66 * sm(.3, 1, t)) * tip;
+    const s = Math.sin(a), mouth = Math.exp(-(((s + .28) / .07) ** 2)) * sm(.5, .62, t) * .13, gill = Math.exp(-(((t - .2 - s * .03) / .012) ** 2)) * .09 * sm(.75, .3, Math.abs(s + .2));
+    const k = 1 - mouth - gill; P.push(x, r0 + h * s * k - .035 * sm(.4, 1, t), w * Math.cos(a) * k);
+    const b = sm(-.55, .1, s + (T.noise(t * 30, j * .7) - .5) * .3), n = .75 + T.fbm(t * 14, j * .5, 3) * .55;
+    c.setRGB((.62 - .585 * b) * n, (.6 - .555 * b) * n, (.46 - .43 * b) * n).multiplyScalar(1 - (mouth + gill) * 5); C.push(c.r, c.g, c.b);
+    if (i < nu && j < nv) { const p = i * (nv + 1) + j, q = p + nv + 1; ix.push(p, p + 1, q, p + 1, q + 1, q); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(ix); g.computeVertexNormals();
+  const m = { vertexColors: true, roughness: .3, side: THREE.DoubleSide }; G.add(mesh(g, low ? std(m) : new THREE.MeshPhysicalMaterial({ ...m, envMap: ENV, envMapIntensity: .7, clearcoat: .9, clearcoatRoughness: .1 })));
+  for (const z of [-1, 1]) {
+    const iris = mesh(new THREE.SphereGeometry(.024, 16, 12), std({ color: 0xa9822f, metalness: .4, roughness: .15 })), pupil = mesh(new THREE.SphereGeometry(.0165, 14, 10), std({ color: 0x040404, roughness: .03, envMapIntensity: 1.6 }));
+    iris.position.set(-.305, .137, z * .078); pupil.position.set(-.308, .141, z * .0885); G.add(iris, pupil);
+    const f = new THREE.Shape(); f.moveTo(0, -.03); f.quadraticCurveTo(.1, -.1, .19, -.05); f.quadraticCurveTo(.23, .02, .16, .07); f.quadraticCurveTo(.07, .08, 0, .03);
+    const fin = mesh(new THREE.ShapeGeometry(f, 8), std({ color: 0x4d4a33, roughness: .35, side: THREE.DoubleSide, transparent: true, opacity: .88 })); fin.position.set(.03, .11, z * .165); fin.rotation.set(z > 0 ? -.9 : -2.24, -z * .35, 0); G.add(fin);
+  }
+  return G;
+}
+
 export const std = o => new THREE.MeshStandardMaterial({ envMap: ENV, envMapIntensity: o.metalness ? 1.5 : .7, ...o });
 export const mesh = (g, m) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = !low; return x; };
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
@@ -144,8 +166,13 @@ export function board() {
   return box(4.3, .16, 1.75, std({ map: X.board, roughness: .62 }), 0, -.08, 0);
 }
 export function counter() {
-  X.dark.repeat.set(5, 5);
-  const m = mesh(new THREE.PlaneGeometry(26, 26), std({ map: X.dark, color: 0xa8644a, roughness: .55, envMapIntensity: .16 })); m.rotation.x = -Math.PI / 2; return m;
+  X.dark.repeat.set(4, 4);
+  X.dark.anisotropy = 8; const m = mesh(new THREE.PlaneGeometry(26, 26), std({ map: X.dark, color: 0xa8644a, roughness: .55, envMapIntensity: .16 })); m.rotation.x = -Math.PI / 2; return m;
+}
+export function contact(w, d, a = .75) {
+  const n = 64, D = new Uint8Array(n * n * 4); for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { const e = v => sm(0, .3, .5 - Math.abs(v / (n - 1) - .5)); D[i + 3] = 255 * e(x) * e(y) * a; }
+  const t = new THREE.DataTexture(D, n, n); t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: t, color: 0, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m;
 }
 export function skewer(len, metal) {
   const g = new THREE.CylinderGeometry(metal ? .016 : .021, metal ? .016 : .021, len, 8), t = new THREE.ConeGeometry(metal ? .016 : .021, .13, 8), G = new THREE.Group();
@@ -217,18 +244,24 @@ export function jubako() {
   const G = new THREE.Group(), W = 1.98, D = 2.36, lac = c => std({ color: c, roughness: .2, envMapIntensity: .22 });
   const ring = (w, d, hole, h, m, y) => { const s = rr(w, d, .16); s.holes.push(rr(hole[0], hole[1], .12)); const x = mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .018, bevelThickness: .018, bevelSegments: low ? 1 : 3, curveSegments: 6 }), m); x.rotation.x = -Math.PI / 2; x.position.y = y; return x; };
   G.add(ring(W + .2, D + .2, [W + .05, D + .05], .62, lac(0x0b0808), -.55), ring(W + .06, D + .06, [W - .04, D - .04], .6, lac(0xa81408), -.5), ring(W + .215, D + .215, [W + .17, D + .17], .012, std({ color: 0xd8a53a, metalness: 1, roughness: .28 }), .0));
-  const base = box(W - .04, .3, D - .04, std({ color: 0xfaf3e4, roughness: .8 }), 0, -.2, 0); G.add(base);
-  const n = low ? 1300 : 3400, m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, low ? 5 : 7, low ? 4 : 5), std({ roughness: .34, emissive: 0x4a4238, envMapIntensity: 1.2 }), n), o = new THREE.Object3D(), c = new THREE.Color(), k = low ? 1.4 : 1;
+  const base = box(W - .04, .3, D - .04, std({ color: 0xb5a78e, roughness: .9 }), 0, -.225, 0); G.add(base);
+  // 米粒：細長く、片側がわずかにくぼみ、少し透ける。大半は寝ていて、ときどき立つ
+  const n = low ? 2100 : 6200, gr = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 5 : 8), gp = gr.attributes.position; gr.rotateZ(Math.PI / 2);
+  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i); gp.setXYZ(i, x, gp.getY(i) * (1 - .22 * x * x) + x * x * .3, gp.getZ(i) * (1 - .16 * x)); } gr.computeVertexNormals();
+  const rm = std({ roughness: .36, envMapIntensity: .8 });
+  rm.onBeforeCompile = h => { h.fragmentShader = h.fragmentShader.replace('#include <emissivemap_fragment>', 'float rimL=pow(1.-saturate(dot(normalize(vNormal),normalize(vViewPosition))),2.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.93,.82)*(.09+.16*rimL);'); };
+  const m = new THREE.InstancedMesh(gr, rm, n), o = new THREE.Object3D(), c = new THREE.Color(), k = low ? 1.22 : 1;
   for (let i = 0; i < n; i++) {
-    const x = (Math.random() - .5) * (W - .1), z = (Math.random() - .5) * (D - .1);
-    o.position.set(x, -.045 + T.noise(x * 4 + 9, z * 4 + 9) * .06 - Math.random() * .03, z); o.rotation.set(Math.random() * .8 - .4, Math.random() * 6.3, Math.random() * .8 - .4); o.scale.set(.031 * k, .017 * k, .017 * k); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
-    // 身のまわりはタレが染みている
-    const q = sm(.56, .8, T.fbm(x * 2.4 + 20, z * 2.4 + 7, 3) + Math.random() * .12); m.setColorAt(i, c.setRGB(1 - q * .4, .97 - q * .62, .9 - q * .76));
+    const x = (Math.random() - .5) * (W - .1), z = (Math.random() - .5) * (D - .1), up = Math.random() < .07 ? .9 : .28;
+    o.position.set(x, -.05 + T.noise(x * 3 + 9, z * 3 + 9) * .07 - Math.random() * .035, z); o.rotation.set((Math.random() - .5) * 2, Math.random() * 6.3, (Math.random() * 2 - 1) * up);
+    const l = .031 + Math.random() * .008; o.scale.set(l * k, .0145 * k, .0155 * k); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    // 鰻の下からタレがにじむ。粒ごとに染まり方が違う
+    const q = sm(.5, .78, T.fbm(x * 2.1 + 20, z * 2.1 + 7, 3) + (Math.random() - .5) * .22) * .8; m.setColorAt(i, c.setRGB(.95 - q * .28, .93 - q * .5, .87 - q * .68));
   }
   m.receiveShadow = !low; m.frustumCulled = false; G.add(m); return G;
 }
 export function sansho(n = 90) {
-  const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.0085), std({ color: 0x7d8f2c, roughness: .9 }), n), o = new THREE.Object3D();
+  const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.0042), std({ color: 0x7d8f2c, roughness: .9 }), n), o = new THREE.Object3D();
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, r = Math.sqrt(Math.random()) * .3; o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r * 1.2); o.rotation.set(a, r * 9, 0); o.scale.setScalar(.6 + Math.random()); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
   return m;
 }
@@ -236,9 +269,9 @@ export function sansho(n = 90) {
 export function sides() {
   const G = new THREE.Group(), por = std({ color: 0xe9ecea, roughness: .18 }), v = a => a.map(p => new THREE.Vector2(...p));
   const dish = mesh(new THREE.LatheGeometry(v([[0, 0], [.3, 0], [.46, .1], [.47, .11], [.3, .03], [0, .03]]), 32), por); dish.position.set(1.75, -.56, .75); G.add(dish);
-  for (let i = 0; i < 4; i++) { const t = mesh(new THREE.CylinderGeometry(.17, .17, .04, 20), std({ color: 0xf2b81e, roughness: .3 })); t.position.set(1.62 + i * .085, -.44 + i * .012, .75 + (i % 2) * .03); t.rotation.z = .55; G.add(t); }
+  for (let i = 0; i < 4; i++) { const t = mesh(new THREE.CylinderGeometry(.17, .17, .04, 20), std({ color: 0xffd23a, map: X.ash2, roughness: .3 })); t.position.set(1.62 + i * .085, -.44 + i * .012, .75 + (i % 2) * .03); t.rotation.z = .55; G.add(t); }
   const bowl = mesh(new THREE.LatheGeometry(v([[0, .02], [.26, 0], [.26, .06], [.5, .3], [.53, .5], [.5, .5], [.44, .3], [0, .16]]), 36), std({ color: 0x120a09, roughness: .1 })); bowl.position.set(1.85, -.57, -.55); G.add(bowl);
-  const soup = mesh(new THREE.CircleGeometry(.48, 32), std({ color: 0x6b4517, roughness: .05, envMapIntensity: .12, transparent: true, opacity: .86 })); soup.rotation.x = -Math.PI / 2; soup.position.set(1.85, -.16, -.55); G.add(soup);
+  const soup = mesh(new THREE.CircleGeometry(.48, 32), std({ color: 0x3b2207, roughness: .04, envMapIntensity: .16, transparent: true, opacity: .62 })); soup.rotation.x = -Math.PI / 2; soup.position.set(1.85, -.16, -.55); G.add(soup);
   for (let i = 0; i < 3; i++) { const t = mesh(new THREE.TorusGeometry(.07, .014, 6, 16, 4), std({ color: 0x5f9436, roughness: .5 })); t.rotation.x = 1.5; t.position.set(1.8 + i * .1, -.15, -.62 + i * .09); G.add(t); }
   return G;
 }
