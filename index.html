@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>うなぎ 焼き一生</title>
+<meta name="description" content="さばき、串打ち、白焼き、蒸し、タレ焼き、盛り付け。関東風か関西風を選んで、鰻の蒲焼きを一尾から仕上げる3Dゲーム。">
+<meta name="theme-color" content="#1b0f0a">
+<meta property="og:title" content="うなぎ 焼き一生">
+<meta property="og:description" content="関東風か関西風を選んで、鰻の蒲焼きを一尾から仕上げる3Dゲーム">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://techgymjp.github.io/eel/">
+<meta property="og:image" content="https://techgymjp.github.io/eel/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%239c1408'/><rect x='5' y='9' width='22' height='14' rx='4' fill='%23b3591a'/><path d='M10 9v14M16 9v14M22 9v14' stroke='%23f2d9a0' stroke-width='2'/></svg>">
+<link rel="modulepreload" href="vendor/three.module.min.js"><link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="preload" href="fonts/yuji-boku-subset.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="load" class="screen"><div class="bar"><i id="loadbar"></i></div><p id="loadtext" role="status">0%</p></div>
+
+<main id="title" class="screen" hidden>
+  <h1 data-t="title"></h1>
+  <div class="menu"><button id="start" class="main" data-t="start"></button><button id="how" data-t="how"></button><select id="lang" aria-label="Language"></select></div>
+</main>
+
+<section id="styles" class="screen" hidden>
+  <h2 data-t="choose"></h2>
+  <div class="cards"><button data-style="kanto"><b data-t="kanto"></b><span data-t="kantoD"></span></button><button data-style="kansai"><b data-t="kansai"></b><span data-t="kansaiD"></span></button></div>
+  <button class="back" data-t="back"></button>
+</section>
+
+<section id="guide" class="screen" hidden><div class="paper"><h2 data-t="how"></h2><div id="guidebody"></div><button class="back main" data-t="back"></button></div></section>
+
+<div id="hud" hidden>
+  <header><b id="sname"></b><span id="steps" aria-hidden="true"></span></header>
+  <p id="pop" role="status"></p>
+  <footer><div id="gauges" dir="ltr"></div><p id="help"></p><div id="btns"></div></footer>
+</div>
+
+<section id="result" class="screen" hidden><div class="paper">
+  <p id="rstyle"></p><p id="rscore"></p><h2 id="rrank"></h2><ul id="rlist"></ul>
+  <div class="menu"><button id="share" class="main" data-t="share"></button><button id="again" data-t="again"></button><button id="home2" data-t="home"></button></div>
+</div></section>
+
+<nav id="corner" hidden><button id="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="home" hidden><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button></nav>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
