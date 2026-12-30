@@ -38,3 +38,13 @@ test('言語の自動判定', () => {
   assert.equal(detect(null, ['pt-BR']), 'pt'); assert.equal(detect(null, ['zh-TW']), 'zh-Hant');
   assert.equal(detect('ur', ['en']), 'ur'); assert.equal(detect(null, ['sv']), 'en');
 });
+
+test('焼きつけてから重ねると高得点。生焼けのまま重ねたり上げたりすると減点', () => {
+  const run = wait => { const c = { ...R.newCook(), d: [60, 60], heat: 70 }; for (let i = 0; i < 3; i++) { assert.ok(R.dip(c)); for (let t = 0; t < wait; t += .05) { c.heat = 70; R.cook(c, .05); } R.flip(c); } c.d = [85, 85]; return R.cookScore(c, R.STYLES.kanto.final, 3); };
+  assert.equal(run(2.6), 100); assert.ok(run(1.05) <= 82, run(1.05)); assert.ok(run(1.05) > 50);
+});
+test('ふつうに焼き終えた白焼きから、3回とも焼きつけても帯に収まる', () => {
+  for (const k of ['kanto', 'kansai']) { const s = R.STYLES[k], m = (s.white[0] + s.white[1]) / 2, c = { ...R.newCook(), d: k === 'kanto' ? [m * .88, m * .9] : [m, m] };
+    for (let i = 0; i < 3; i++) { R.dip(c); for (let half = 0; half < 2; half++) { while (c.set < (half + 1) / 2) { if (c.heat < 60) R.fan(c); R.cook(c, .02); } R.flip(c); } while (c.wet > 0) R.cook(c, .02); }
+    assert.equal(R.cookScore(c, s.final, 3), 100, k + JSON.stringify(c)); }
+});

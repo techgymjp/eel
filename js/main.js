@@ -21,7 +21,7 @@ async function setLang(l) {
   document.title = T.title; $('mute').ariaLabel = T.sound; $('pausebtn').ariaLabel = T.pause; guide(); if (last) result();
 }
 function guide() {
-  const items = [[T.kanto, T.kantoD], [T.kansai, T.kansaiD], [T.s_fillet, `${T.h_pin} ${T.h_back} / ${T.h_belly} ${T.h_bone}`], [T.s_skewer, T.h_skewer], [T.s_grill, T.h_grill], [`${T.s_steam} (${T.kanto})`, T.h_steam], [T.s_glaze, `${T.h_dip} / ${T.h_pour}`], [T.s_plate, `${T.h_drop} / ${T.h_cut}`]];
+  const items = [[T.kanto, T.kantoD], [T.kansai, T.kansaiD], [T.s_fillet, `${T.h_pin} ${T.h_back} / ${T.h_belly} ${T.h_bone}`], [T.s_skewer, T.h_skewer], [T.s_grill, T.h_grill], [`${T.s_steam} (${T.kanto})`, T.h_steam], [T.s_glaze, `${T.h_dip} / ${T.h_pour} ${T.h_set}`], [T.s_plate, `${T.h_drop} / ${T.h_cut}`]];
   if (!mobile) items.push([T.keys, `Space: ${T.k_tap} · F: ${T.b_flip} · A: ${T.b_fan} · T: ${T.b_sauce} · Enter: ${T.b_done}`]);
   $('guidebody').replaceChildren(...items.map(([h, p]) => { const d = document.createElement('div'), a = document.createElement('h3'), b = document.createElement('p'); a.textContent = h; b.textContent = p; d.append(a, b); return d; }));
   if (native) { // アプリだけ：プライバシーポリシー、広告の設定（EU など）、バージョン
@@ -47,7 +47,10 @@ const ui = {
     if (bars.length !== list.length) { g.replaceChildren(...list.map((x, i) => { const d = document.createElement('div'), s = document.createElement('span'), m = document.createElement('em'), z = document.createElement('b'), f = document.createElement('i'); s.textContent = T['g_' + x.k]; z.style.left = x.lo * 100 + '%'; z.style.width = (x.hi - x.lo) * 100 + '%'; m.append(z, f); d.append(s, m); bars[i] = { d, f }; return d; })); bars.length = list.length; }
     list.forEach((x, i) => { bars[i].f.style.transform = `scaleX(${Math.min(1, x.v)})`; const c = (x.hot ? 'hot ' : '') + (x.fire ? 'fire' : ''); if (bars[i].d.className !== c) bars[i].d.className = c; });
   },
-  coats(n) { const b = document.querySelector('#btns .b_sauce'); if (b && n !== null) { const t = `${T.b_sauce} ${n}/${R.COATS}`; if (b.textContent !== t) b.textContent = t; } },
+  coats(n, set) { // タレのボタンは焼きつき具合のメーターを兼ねる。焼きつくと光る
+    const b = document.querySelector('#btns .b_sauce'); if (!b || n === null) return;
+    const t = `${T.b_sauce} ${n}/${R.COATS}`; if (b.textContent !== t) b.textContent = t; b.style.setProperty('--set', set * 100 + '%'); b.classList.toggle('ready', set >= 1);
+  },
   // 失敗した工程を、リワード広告を最後まで見たらやり直せる。失敗を見届けてから案内する
   async retry(score) {
     if (score >= REDO_BELOW || redos >= REDO_MAX || !Ads.canReward()) return false;

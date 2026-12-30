@@ -40,6 +40,7 @@ select{max-width:200px;padding-inline:14px}select option{background:#2a170e;colo
 #btns{display:flex;gap:8px;width:min(560px,100%)}#btns:empty,#gauges:empty{display:none}
 #btns button{pointer-events:auto;flex:1 1 auto;min-height:58px;padding:6px 4px;background:#7b3b0f;line-height:1.2}
 #btns .b_done,#btns .b_lift{background:var(--red)}#btns .b_fan{background:#b8480c}
+#btns .b_sauce{background:linear-gradient(90deg,#a85a10 var(--set,0%),#5a2a0c var(--set,0%))}#btns .b_sauce.ready{background:#c47a14;box-shadow:0 0 0 2px #ffd76a,0 0 16px #ffb43a}
 #gauges{display:grid;gap:7px;width:min(560px,100%)}
 #gauges div{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;font-size:14px;line-height:1.2}
 #gauges span{text-align:right;opacity:.8}#gauges .hot span{opacity:1;color:#ffb060;font-weight:700}

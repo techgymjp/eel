@@ -131,7 +131,7 @@ export function createGame(stage, ui, low) {
   async function fire(sauce) {
     const F = R.STYLES[style], kan = style === 'kanto', gx = kan ? 1.12 : 1.85, gz = kan ? 1.08 : .62, zone = sauce ? F.final : F.white;
     table(-.95); const g = add(M.grill(gx, gz)); add(eel.group); const E = eel.group; eel.skewers.forEach(s => { s.visible = true; });
-    if (!sauce) C = R.newCook(); else { C.heat = 60; C.down = 1; C.tare = 0; C.wet = 0; }
+    if (!sauce) C = R.newCook(); else { C.heat = 60; C.down = 1; C.tare = 0; C.wet = 0; C.set = 1; C.raw = 0; }
     const dipping = sauce && kan, jp = () => stage.portrait() ? [0, -2.35] : [2.45, 0];
     let jar, lad; if (dipping) { jar = add(M.jar()); } if (sauce && !kan) { lad = add(M.ladle()); lad.visible = false; }
     const place = () => { if (jar) { const [x, z] = jp(); jar.position.set(x, 0, z); } };
@@ -148,7 +148,8 @@ export function createGame(stage, ui, low) {
       b_fan() { R.fan(C); S.play('fan', .6); for (let i = 0; i < (low ? 3 : 8); i++) { const [x, z] = spot(); fx.spark(x, -.5, z); } },
       async b_sauce() {
         if (C.tare >= R.COATS) return ui.pop('enough'); if (C.wet > 0) return ui.pop('wait');
-        busy = true;
+        if (C.tare) pop(C.set * 100); // 前のタレの焼きつき具合
+        busy = true; ui.help('h_set');
         if (kan) {
           const [jx, jz] = jp(), rz = E.rotation.z;
           // 串を持って縦にし、甕のタレにくぐらせる
@@ -167,13 +168,13 @@ export function createGame(stage, ui, low) {
       each((dt, t) => {
         if (!busy) R.cook(C, dt); else C.heat = Math.max(15, C.heat - 3 * dt);
         const h = C.heat / 100, now = C.d[C.down]; side = C.down;
-        eel.look(C.d[0], C.d[1], C.tare - Math.min(.9, C.wet * .5), Math.min(1, C.wet)); eel.U.uGlow.value = Math.max(0, h - .5) * .05; eel.U.uTime.value = t; eel.U.uBoil.value = busy ? 0 : Math.min(1, h * 1.3);
+        eel.look(C.d[0], C.d[1], C.tare && C.tare - .85 * (1 - C.set), Math.min(1, C.wet + (C.tare ? .35 * (1 - C.set) : 0))); eel.U.uGlow.value = Math.max(0, h - .5) * .05; eel.U.uTime.value = t; eel.U.uBoil.value = busy ? 0 : Math.min(1, h * 1.3);
         g.U.uHeat.value = h; g.U.uTime.value = t; g.light.intensity = (2 + h * 7) * (.93 + Math.sin(t * 11) * .04 + Math.sin(t * 7.3) * .03);
         if (!busy) { acc += dt * (.35 + h) * (.4 + Math.min(1, now / 60)); if (acc > (low ? .3 : .13)) { acc = 0; const [x, z] = spot(); fx.smoke(x, .1, z, .05 + h * .07 + C.tare * .025); if (now > 25 && Math.random() < .5) fx.drip(x, -.05, z, hiss); if (Math.random() < h * .5) fx.spark(x, -.5, z); } }
         S.loop('sizzle', busy ? .05 : .12 + h * .35 + Math.min(.3, C.wet * .2));
         if (!burnt && now >= R.BURNT) { burnt = true; ui.pop('burnt'); S.play('miss', .5); }
         const q = i => ({ k: i ? 'skin' : 'flesh', v: C.d[i] / 130, lo: zone[0] / 130, hi: zone[1] / 130, hot: side === i });
-        ui.gauges([q(0), q(1), { k: 'heat', v: h, lo: .5, hi: .82, fire: 1 }]); if (sauce) ui.coats(C.tare, C.wet > 0);
+        ui.gauges([q(0), q(1), { k: 'heat', v: h, lo: .5, hi: .82, fire: 1 }]); if (sauce) ui.coats(C.tare, C.tare ? C.set : 0);
       });
       const btn = b => {
         if (!btns.includes(b)) return; // この工程にないボタン（キー操作）は無視する
