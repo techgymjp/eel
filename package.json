@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test",
     "start": "python3 -m http.server 8000",
+    "stamp": "node scripts/stamp.js",
     "build": "node scripts/build-web.js",
     "build:app": "node scripts/build-web.js --app",
     "android:sync": "npm run build:app && npx cap sync android",

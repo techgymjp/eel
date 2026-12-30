@@ -14,6 +14,7 @@ APK 直接: https://github.com/techgymjp/eel/releases/latest/download/eel.apk
 - パッケージ名 `jp.techgym.eel`。Capacitor 8 でゲームのファイルを同梱し、オフラインで遊べる。縦画面固定・全画面
 - `main` に push すると `.github/workflows/android.yml` が APK を作り、上のリリースに載せる（テスト広告）。GitHub Secrets に署名鍵 4 つがあれば、Google Play 用の `eel-release-aab`（本番広告）も作る
 - 手元では `npm ci`、`npm run android:sync`、`npm run android:open`
+- `js/` `css/` `lang/` を直したら `npm run stamp`（更新直後に新旧のファイルが混ざって止まるのを防ぐ版の印）
 - ストアの掲載文は `docs/store/listings/<言語コード>.txt`（直したら `node scripts/store-listings.js` で確認と `listings.json` の作成）、画像は `docs/store/play/`、リリースノートは `docs/store/release-notes.json`。登録と申請は `techgymjp/play-publisher` の Actions で行う。アイコンの元画像は `assets/`
 
 | 広告（アプリだけ） | 出す場面 |

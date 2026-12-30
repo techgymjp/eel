@@ -15,6 +15,8 @@ const version = process.env.VERSION_CODE ? `v${process.env.VERSION_NAME || pkg.v
 write('build-info.js', `window.APP_VERSION = '${version}';`);
 // 行末に @web-only と書いた行（テスト用の窓口、X の投稿画面など）はアプリに入れない
 if (app) {
+  // アプリは全ファイルが同梱で混ざらないので、版の印は外す
+  const html = path.join(out, 'index.html'); fs.writeFileSync(html, fs.readFileSync(html, 'utf8').replace(/\?v=\w+/g, '').replace(/ASSET_V='\w*'/, "ASSET_V=''"));
   const f = path.join(out, 'js', 'main.js'), all = fs.readFileSync(f, 'utf8').split('\n'), kept = all.filter(l => !l.includes('@web-only'));
   if (kept.length === all.length) throw new Error('main.js に @web-only の行がありません');
   if (/__eel|twitter\.com/.test(kept.join('\n'))) throw new Error('Web 版だけの処理が残っています');

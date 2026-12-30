@@ -7,4 +7,4 @@ export function detect(want, prefs = globalThis.navigator?.languages || []) {
   }
   return 'en';
 }
-export async function load(l) { const r = await fetch(`lang/${l}.json`); if (!r.ok) throw new Error('lang ' + l); return r.json(); }
+export async function load(l) { const r = await fetch(`lang/${l}.json${globalThis.ASSET_V ? '?v=' + ASSET_V : ''}`); if (!r.ok) throw new Error('lang ' + l); return r.json(); }
